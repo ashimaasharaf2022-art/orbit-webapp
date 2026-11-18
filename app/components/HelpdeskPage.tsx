@@ -1,0 +1,14 @@
+"use client";
+import {useState} from "react";
+import {assignTicket,commentTicket,createTicket,listTickets,setTicketStatus} from "../actions/work";
+import {Status,useAct,useDb} from "./useDb";
+import {Msg,inp} from "./useLS";
+export default function HelpdeskPage({role}:{role:string;company?:string;user?:string}){
+ const admin=role==="owner"||role==="admin";const {data:rows,loading,error,reload}=useDb(listTickets,[]);const [msg,setMsg]=useState("");const act=useAct(reload,setMsg);const [n,setN]=useState({cat:"Equipment",text:"",priority:"NORMAL"});const [c,setC]=useState<Record<string,string>>({});
+ return <div className="space-y-3"><div><h1 className="text-2xl font-semibold">Helpdesk</h1><p className="text-sm text-slate-500">{admin?"All requests. Assign, comment, change status.":"Send a request to the admin team and follow it here."}</p></div><Msg m={msg}/><Status loading={loading} error={error}/>
+  <div className="card grid gap-2 sm:grid-cols-4"><select value={n.cat} onChange={e=>setN({...n,cat:e.target.value})} className={inp}>{["Equipment","Repair","Letters","Payslip query","Accounts","Supplies","Travel"].map(k=><option key={k}>{k}</option>)}</select><input value={n.text} onChange={e=>setN({...n,text:e.target.value})} placeholder="What do you need?" className={inp}/>
+   <select value={n.priority} onChange={e=>setN({...n,priority:e.target.value})} className={inp}><option value="NORMAL">Normal</option><option value="HIGH">High</option></select><button className="btn" onClick={async()=>{if(await act(createTicket({category:n.cat,description:n.text,priority:n.priority}),"Request sent."))setN({...n,text:""})}}>Send request</button></div>
+  {rows.map(t=><div key={t.id} className="card space-y-1"><div className="flex items-center justify-between"><div className="font-medium">{t.category}: {t.description}</div><span className="rounded-full bg-amber-100 px-2 text-xs text-amber-800">{t.status.replace("_"," ").toLowerCase()}</span></div><div className="text-xs text-slate-500">{t.requesterName} · {t.priority.toLowerCase()} · {t.assigneeName?`assigned to ${t.assigneeName}`:"not assigned"}</div>{t.comments.map((x,i)=><div key={i} className="text-sm">• {x.by}: {x.body}</div>)}
+   {(admin||true)&&<div className="flex flex-wrap gap-2">{admin&&<><button className="btn2" onClick={()=>act(assignTicket({id:t.id}))}>Assign to me</button>{(["OPEN","IN_PROGRESS","DONE"] as const).map(s=><button key={s} className="btn2" disabled={t.status===s} onClick={()=>act(setTicketStatus({id:t.id,status:s}))}>{s.replace("_"," ").toLowerCase()}</button>)}</>}
+    <input value={c[t.id]??""} onChange={e=>setC({...c,[t.id]:e.target.value})} placeholder="Comment" className={`${inp} flex-1`}/><button className="btn2" onClick={async()=>{if(c[t.id]&&await act(commentTicket({id:t.id,body:c[t.id]})))setC({...c,[t.id]:""})}}>Add</button></div>}</div>)}
+  {!loading&&!rows.length&&<div className="card text-sm text-slate-500">No requests.</div>}</div>}

@@ -1,0 +1,15 @@
+"use client";
+import {useEffect,useState} from "react";
+import {createChannel,joinChannel,leaveChannel,listChannels,listMessages,sendMessage} from "../actions/teamwork";
+import {Status,useAct,useDb} from "./useDb";
+import {inp} from "./useLS";
+export default function ChannelsPage(){
+ const ch=useDb(listChannels,[] as {id:string;name:string;members:number;joined:boolean}[]);const [sel,setSel]=useState<string|null>(null);const [msgs,setMsgs]=useState<{id:string;fromName:string;body:string}[]>([]);const [err,setErr]=useState("");const [t,setT]=useState("");const [nn,setNn]=useState("");
+ const c=ch.data.find(x=>x.id===sel);const load=async(id:string)=>{const r=await listMessages({conversationId:id});if(r.ok){setMsgs(r.data);setErr("")}else{setMsgs([]);setErr(r.error)}};
+ useEffect(()=>{if(!sel||!c?.joined)return;load(sel);const i=setInterval(()=>{if(!document.hidden)load(sel)},5000);return()=>clearInterval(i)},[sel,c?.joined]);
+ const act=useAct(ch.reload,setErr);
+ return <div className="space-y-3"><div><h1 className="text-2xl font-semibold">Channels</h1><p className="text-sm text-slate-500">Open group chats. Any staff member can find and join. After joining you see the full history.</p></div><Status loading={ch.loading} error={ch.error||err}/>
+  <div className="grid gap-3 md:grid-cols-[240px_1fr]"><div className="card space-y-1"><div className="flex gap-1"><input value={nn} onChange={e=>setNn(e.target.value)} placeholder="New channel" className={`${inp} min-w-0 flex-1`}/><button className="btn2" onClick={async()=>{if(await act(createChannel({name:nn})))setNn("")}}>Add</button></div>
+   {ch.data.map(r=><button key={r.id} onClick={()=>setSel(r.id)} className={`block w-full rounded-lg px-2 py-1.5 text-left text-sm ${sel===r.id?"bg-[#EAF3FB] text-[#225FAD]":"hover:bg-slate-100 dark:hover:bg-slate-700"}`}># {r.name} <span className="text-xs text-slate-400">{r.members}</span></button>)}</div>
+  <div className="card flex min-h-[300px] flex-col">{c?<><div className="mb-2 flex items-center justify-between font-medium"># {c.name}{c.joined?<button className="btn2" onClick={()=>act(leaveChannel({id:c.id}))}>Leave</button>:<button className="btn" onClick={()=>act(joinChannel({id:c.id}))}>Join</button>}</div>
+   {c.joined?<><div className="flex-1 space-y-1 text-sm">{msgs.map(m=><div key={m.id}><b>{m.fromName}:</b> {m.body}</div>)}{!msgs.length&&<div className="text-slate-500">No messages yet.</div>}</div><div className="mt-2 flex gap-2"><input value={t} onChange={e=>setT(e.target.value)} onKeyDown={async e=>{if(e.key==="Enter"&&t){const r=await sendMessage({conversationId:c.id,body:t});if(r.ok){setT("");load(c.id)}else setErr(r.error)}}} placeholder="Message" className={`${inp} flex-1`}/><button className="btn" onClick={async()=>{if(!t)return;const r=await sendMessage({conversationId:c.id,body:t});if(r.ok){setT("");load(c.id)}else setErr(r.error)}}>Send</button></div></>:<div className="m-auto text-sm text-slate-500">Join to read and post.</div>}</>:<div className="m-auto text-sm text-slate-500">Pick a channel.</div>}</div></div></div>}
