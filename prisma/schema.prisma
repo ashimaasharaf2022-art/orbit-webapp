@@ -137,19 +137,21 @@ enum PlanMonthStatus {
 // ----------------------------------
 
 model User {
-  id       String @id @default(cuid())
-  name     String
-  email    String @unique
-  password String
-  isSuperadmin Boolean @default(false)
-  isActive Boolean @default(true)
-  mustChangePassword Boolean @default(false)
-  failedLogins Int @default(0)
-  lockedUntil DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  memberships CompanyMember[]
-  sessions Session[] @relation("Session_user")
+  id                     String                  @id @default(cuid())
+  name                   String
+  email                  String                  @unique
+  password               String
+  isSuperadmin           Boolean                 @default(false)
+  isActive               Boolean                 @default(true)
+  mustChangePassword     Boolean                 @default(false)
+  failedLogins           Int                     @default(0)
+  lockedUntil            DateTime?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  memberships            CompanyMember[]
+  sessions               Session[]               @relation("Session_user")
+  purchaseOrderApprovals PurchaseOrderApproval[]
+  employee               Employee?
 }
 
 // ----------------------------------
@@ -157,50 +159,73 @@ model User {
 // ----------------------------------
 
 model Company {
-  id             String @id @default(cuid())
-  name           String
-  code           String @unique
-  documentPrefix String @unique
-  isActive Boolean @default(true)
-  address String?
-  state String @default("Kerala")
-  gstin String?
-  pan String?
-  teamworkDomain String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  members     CompanyMember[]
-  departments Department[]
-  auditLogs AuditLog[] @relation("AuditLog_company")
-  numberSerieses NumberSeries[] @relation("NumberSeries_company")
-  holidays Holiday[] @relation("Holiday_company")
-  notices Notice[] @relation("Notice_company")
-  recognitions Recognition[] @relation("Recognition_company")
-  conversations Conversation[] @relation("Conversation_company")
-  folders Folder[] @relation("Folder_company")
-  sharedFiles SharedFile[] @relation("SharedFile_company")
-  meetings Meeting[] @relation("Meeting_company")
-  planMonths PlanMonth[] @relation("PlanMonth_company")
-  planTasks PlanTask[] @relation("PlanTask_company")
-  institutions Institution[] @relation("Institution_company")
-  contacts Contact[] @relation("Contact_company")
-  deals Deal[] @relation("Deal_company")
-  leads Lead[] @relation("Lead_company")
-  followUps FollowUp[] @relation("FollowUp_company")
-  commissionStatements CommissionStatement[] @relation("CommissionStatement_company")
-  commissionLines CommissionLine[] @relation("CommissionLine_company")
-  leaveTypes LeaveType[] @relation("LeaveType_company")
-  leaveRequests LeaveRequest[] @relation("LeaveRequest_company")
-  projects Project[] @relation("Project_company")
-  workLogs WorkLog[] @relation("WorkLog_company")
-  timesheets Timesheet[] @relation("Timesheet_company")
-  checklists Checklist[] @relation("Checklist_company")
-  expenseClaims ExpenseClaim[] @relation("ExpenseClaim_company")
-  helpdeskTickets HelpdeskTicket[] @relation("HelpdeskTicket_company")
-  programmes Programme[] @relation("Programme_company")
-  schoolSessions SchoolSession[] @relation("SchoolSession_company")
-  workshops Workshop[] @relation("Workshop_company")
-  workshopParticipants WorkshopParticipant[] @relation("WorkshopParticipant_company")
+  id                     String                  @id @default(cuid())
+  name                   String
+  code                   String                  @unique
+  documentPrefix         String                  @unique
+  isActive               Boolean                 @default(true)
+  address                String?
+  state                  String                  @default("Kerala")
+  gstin                  String?
+  pan                    String?
+  teamworkDomain         String?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  members                CompanyMember[]
+  departments            Department[]
+  auditLogs              AuditLog[]              @relation("AuditLog_company")
+  numberSerieses         NumberSeries[]          @relation("NumberSeries_company")
+  hrRecords              HrRecord[]
+  payrollRuns            PayrollRun[]
+  salaryStructures       SalaryStructure[]
+  payrollSettings        PayrollSetting[]
+  employeeProfiles       EmployeeProfile[]
+  attendanceRecords      AttendanceRecord[]
+  jobOpenings            JobOpening[]
+  jobCandidates          JobCandidate[]
+  onboardingPlans        OnboardingPlan[]
+  trainingCourses        TrainingCourse[]
+  hrAssets               HrAsset[]
+  reviewCycles           ReviewCycle[]
+  hrLetters              HrLetter[]
+  holidays               Holiday[]               @relation("Holiday_company")
+  notices                Notice[]                @relation("Notice_company")
+  inboxNotifications     InboxNotification[]     @relation("InboxNotification_company")
+  recognitions           Recognition[]           @relation("Recognition_company")
+  conversations          Conversation[]          @relation("Conversation_company")
+  folders                Folder[]                @relation("Folder_company")
+  sharedFiles            SharedFile[]            @relation("SharedFile_company")
+  meetings               Meeting[]               @relation("Meeting_company")
+  planMonths             PlanMonth[]             @relation("PlanMonth_company")
+  planTasks              PlanTask[]              @relation("PlanTask_company")
+  institutions           Institution[]           @relation("Institution_company")
+  contacts               Contact[]               @relation("Contact_company")
+  deals                  Deal[]                  @relation("Deal_company")
+  leads                  Lead[]                  @relation("Lead_company")
+  followUps              FollowUp[]              @relation("FollowUp_company")
+  commissionStatements   CommissionStatement[]   @relation("CommissionStatement_company")
+  commissionLines        CommissionLine[]        @relation("CommissionLine_company")
+  leaveTypes             LeaveType[]             @relation("LeaveType_company")
+  leaveRequests          LeaveRequest[]          @relation("LeaveRequest_company")
+  projects               Project[]               @relation("Project_company")
+  workLogs               WorkLog[]               @relation("WorkLog_company")
+  timesheets             Timesheet[]             @relation("Timesheet_company")
+  checklists             Checklist[]             @relation("Checklist_company")
+  expenseClaims          ExpenseClaim[]          @relation("ExpenseClaim_company")
+  helpdeskTickets        HelpdeskTicket[]        @relation("HelpdeskTicket_company")
+  programmes             Programme[]             @relation("Programme_company")
+  schoolSessions         SchoolSession[]         @relation("SchoolSession_company")
+  workshops              Workshop[]              @relation("Workshop_company")
+  workshopParticipants   WorkshopParticipant[]   @relation("WorkshopParticipant_company")
+  vendors                Vendor[]
+  purchaseOrders         PurchaseOrder[]
+  stockItems             StockItem[]
+  stockMovements         StockMovement[]
+  stockRequests          StockRequest[]
+  goodsReceipts          GoodsReceipt[]
+  vendorBills            VendorBill[]
+  purchaseOrderApprovals PurchaseOrderApproval[]
+  employees              Employee[]
 }
 
 // ----------------------------------
@@ -208,14 +233,15 @@ model Company {
 // ----------------------------------
 
 model Department {
-  id        String  @id @default(cuid())
+  id        String          @id @default(cuid())
   name      String
   companyId String
-  isActive  Boolean @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  members CompanyMember[]
+  isActive  Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+  company   Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  members   CompanyMember[]
+
   @@unique([companyId, name])
 }
 
@@ -224,427 +250,488 @@ model Department {
 // ----------------------------------
 
 model CompanyMember {
-  id           String  @id @default(cuid())
-  userId       String
-  companyId    String
-  departmentId String?
-  role   String @default("employee")
-  status String @default("active")
-  joinedAt  DateTime @default(now())
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  auditLogs AuditLog[] @relation("AuditLog_actor")
-  notices Notice[] @relation("Notice_postedBy")
-  noticeAcks NoticeAck[] @relation("NoticeAck_member")
-  recognitionFroms Recognition[] @relation("Recognition_from")
-  recognitionTos Recognition[] @relation("Recognition_to")
-  inboxReads InboxRead[] @relation("InboxRead_member")
-  guideProgresses GuideProgress[] @relation("GuideProgress_member")
-  conversations Conversation[] @relation("Conversation_createdBy")
-  conversationMembers ConversationMember[] @relation("ConversationMember_member")
-  chatMessages ChatMessage[] @relation("ChatMessage_sender")
-  folders Folder[] @relation("Folder_createdBy")
-  folderMembers FolderMember[] @relation("FolderMember_member")
-  sharedFiles SharedFile[] @relation("SharedFile_uploadedBy")
-  meetings Meeting[] @relation("Meeting_organiser")
-  meetingAttendees MeetingAttendee[] @relation("MeetingAttendee_member")
-  planTasks PlanTask[] @relation("PlanTask_owner")
-  deals Deal[] @relation("Deal_owner")
-  leads Lead[] @relation("Lead_owner")
-  followUpForMembers FollowUp[] @relation("FollowUp_forMember")
-  followUpCreatedBys FollowUp[] @relation("FollowUp_createdBy")
+  id                             String                @id @default(cuid())
+  userId                         String
+  companyId                      String
+  departmentId                   String?
+  role                           String                @default("employee")
+  status                         String                @default("active")
+  joinedAt                       DateTime              @default(now())
+  createdAt                      DateTime              @default(now())
+  updatedAt                      DateTime              @updatedAt
+  user                           User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company                        Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  department                     Department?           @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  auditLogs                      AuditLog[]            @relation("AuditLog_actor")
+  notices                        Notice[]              @relation("Notice_postedBy")
+  noticeAcks                     NoticeAck[]           @relation("NoticeAck_member")
+  recognitionFroms               Recognition[]         @relation("Recognition_from")
+  recognitionTos                 Recognition[]         @relation("Recognition_to")
+  inboxReads                     InboxRead[]           @relation("InboxRead_member")
+  inboxNotifications             InboxNotification[]   @relation("InboxNotification_member")
+  guideProgresses                GuideProgress[]       @relation("GuideProgress_member")
+  conversations                  Conversation[]        @relation("Conversation_createdBy")
+  conversationMembers            ConversationMember[]  @relation("ConversationMember_member")
+  chatMessages                   ChatMessage[]         @relation("ChatMessage_sender")
+  folders                        Folder[]              @relation("Folder_createdBy")
+  folderMembers                  FolderMember[]        @relation("FolderMember_member")
+  sharedFiles                    SharedFile[]          @relation("SharedFile_uploadedBy")
+  meetings                       Meeting[]             @relation("Meeting_organiser")
+  meetingAttendees               MeetingAttendee[]     @relation("MeetingAttendee_member")
+  planTasks                      PlanTask[]            @relation("PlanTask_owner")
+  deals                          Deal[]                @relation("Deal_owner")
+  leads                          Lead[]                @relation("Lead_owner")
+  followUpForMembers             FollowUp[]            @relation("FollowUp_forMember")
+  followUpCreatedBys             FollowUp[]            @relation("FollowUp_createdBy")
   commissionStatementPreparedBys CommissionStatement[] @relation("CommissionStatement_preparedBy")
   commissionStatementApprovedBys CommissionStatement[] @relation("CommissionStatement_approvedBy")
-  commissionLines CommissionLine[] @relation("CommissionLine_dealOwner")
-  leaveRequestMembers LeaveRequest[] @relation("LeaveRequest_member")
-  leaveRequestDecidedBys LeaveRequest[] @relation("LeaveRequest_decidedBy")
-  projects Project[] @relation("Project_lead")
-  projectMembers ProjectMember[] @relation("ProjectMember_member")
-  projectTasks ProjectTask[] @relation("ProjectTask_assignee")
-  taskComments TaskComment[] @relation("TaskComment_author")
-  projectActivities ProjectActivity[] @relation("ProjectActivity_actor")
-  workLogs WorkLog[] @relation("WorkLog_member")
-  timesheetMembers Timesheet[] @relation("Timesheet_member")
-  timesheetDecidedBys Timesheet[] @relation("Timesheet_decidedBy")
-  checklists Checklist[] @relation("Checklist_assignee")
-  checklistTicks ChecklistTick[] @relation("ChecklistTick_member")
-  expenseClaimMembers ExpenseClaim[] @relation("ExpenseClaim_member")
-  expenseClaimDecidedBys ExpenseClaim[] @relation("ExpenseClaim_decidedBy")
-  helpdeskTicketRequesters HelpdeskTicket[] @relation("HelpdeskTicket_requester")
-  helpdeskTicketAssignees HelpdeskTicket[] @relation("HelpdeskTicket_assignee")
-  helpdeskComments HelpdeskComment[] @relation("HelpdeskComment_author")
-  programmes Programme[] @relation("Programme_trainer")
-  schoolSessions SchoolSession[] @relation("SchoolSession_trainer")
+  commissionLines                CommissionLine[]      @relation("CommissionLine_dealOwner")
+  leaveRequestMembers            LeaveRequest[]        @relation("LeaveRequest_member")
+  leaveRequestDecidedBys         LeaveRequest[]        @relation("LeaveRequest_decidedBy")
+  projects                       Project[]             @relation("Project_lead")
+  projectMembers                 ProjectMember[]       @relation("ProjectMember_member")
+  projectTasks                   ProjectTask[]         @relation("ProjectTask_assignee")
+  taskComments                   TaskComment[]         @relation("TaskComment_author")
+  taskWorkUpdates                TaskWorkUpdate[]      @relation("TaskWorkUpdate_author")
+  projectDocuments               ProjectDocument[]     @relation("ProjectDocument_uploader")
+  projectActivities              ProjectActivity[]     @relation("ProjectActivity_actor")
+  workLogs                       WorkLog[]             @relation("WorkLog_member")
+  timesheetMembers               Timesheet[]           @relation("Timesheet_member")
+  timesheetDecidedBys            Timesheet[]           @relation("Timesheet_decidedBy")
+  checklists                     Checklist[]           @relation("Checklist_assignee")
+  checklistTicks                 ChecklistTick[]       @relation("ChecklistTick_member")
+  expenseClaimMembers            ExpenseClaim[]        @relation("ExpenseClaim_member")
+  expenseClaimDecidedBys         ExpenseClaim[]        @relation("ExpenseClaim_decidedBy")
+  helpdeskTicketRequesters       HelpdeskTicket[]      @relation("HelpdeskTicket_requester")
+  helpdeskTicketAssignees        HelpdeskTicket[]      @relation("HelpdeskTicket_assignee")
+  helpdeskComments               HelpdeskComment[]     @relation("HelpdeskComment_author")
+  programmes                     Programme[]           @relation("Programme_trainer")
+  schoolSessions                 SchoolSession[]       @relation("SchoolSession_trainer")
+  hrRecords                      HrRecord[]            @relation("HrRecord_employee")
+  hrRecordsCreated               HrRecord[]            @relation("HrRecord_createdBy")
+  employeeProfile                EmployeeProfile?
+  attendanceRecords              AttendanceRecord[]
+  assignedAssets                 AssetAssignment[]     @relation("AssetAssignment_member")
+  createdAssets                  AssetAssignment[]     @relation("AssetAssignment_createdBy")
+  trainingEnrollments            TrainingEnrollment[]
+  performanceReviews             PerformanceReview[]   @relation("PerformanceReview_member")
+  reviewsCreated                 PerformanceReview[]   @relation("PerformanceReview_reviewer")
+  onboardingPlans                OnboardingPlan[]      @relation("OnboardingPlan_member")
+  candidatesCreated              JobCandidate[]        @relation("JobCandidate_createdBy")
+  lettersCreated                 HrLetter[]            @relation("HrLetter_createdBy")
+  lettersReceived                HrLetter[]            @relation("HrLetter_recipient")
+  managesEmployeeProfiles        EmployeeProfile[]     @relation("EmployeeProfile_manager")
+
   @@unique([userId, companyId])
   @@index([companyId])
   @@index([departmentId])
 }
 
 model Session {
-  id String @id @default(cuid())
-  tokenHash String @unique
-  userId String
+  id              String   @id @default(cuid())
+  tokenHash       String   @unique
+  userId          String
   activeCompanyId String?
-  userAgent String?
-  expiresAt DateTime
-  lastSeenAt DateTime @default(now())
-  createdAt DateTime @default(now())
-  user User @relation("Session_user", fields: [userId], references: [id], onDelete: Cascade)
+  userAgent       String?
+  expiresAt       DateTime
+  lastSeenAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+  user            User     @relation("Session_user", fields: [userId], references: [id], onDelete: Cascade)
+
   @@index([userId])
 }
 
 model AuditLog {
-  id String @id @default(cuid())
-  action String
-  entity String
-  entityId String?
-  detail String?
-  createdAt DateTime @default(now())
+  id        String         @id @default(cuid())
+  action    String
+  entity    String
+  entityId  String?
+  detail    String?
+  createdAt DateTime       @default(now())
   companyId String
-  company Company @relation("AuditLog_company", fields: [companyId], references: [id], onDelete: Cascade)
-  actorId String?
-  actor CompanyMember? @relation("AuditLog_actor", fields: [actorId], references: [id], onDelete: SetNull)
+  company   Company        @relation("AuditLog_company", fields: [companyId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     CompanyMember? @relation("AuditLog_actor", fields: [actorId], references: [id], onDelete: SetNull)
+
   @@index([companyId, createdAt])
   @@index([entity, entityId])
   @@index([actorId])
 }
 
 model NumberSeries {
-  id String @id @default(cuid())
-  docType String
+  id            String   @id @default(cuid())
+  docType       String
   financialYear String
-  lastNumber Int @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("NumberSeries_company", fields: [companyId], references: [id], onDelete: Cascade)
+  lastNumber    Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  companyId     String
+  company       Company  @relation("NumberSeries_company", fields: [companyId], references: [id], onDelete: Cascade)
+
   @@unique([companyId, docType, financialYear])
 }
 
 model Holiday {
-  id String @id @default(cuid())
-  name String
-  date DateTime @db.Date
-  tentative Boolean @default(false)
+  id        String   @id @default(cuid())
+  name      String
+  date      DateTime @db.Date
+  tentative Boolean  @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   companyId String
-  company Company @relation("Holiday_company", fields: [companyId], references: [id], onDelete: Cascade)
+  company   Company  @relation("Holiday_company", fields: [companyId], references: [id], onDelete: Cascade)
+
   @@unique([companyId, date, name])
 }
 
 model Notice {
-  id String @id @default(cuid())
-  title String
-  body String
-  pinned Boolean @default(false)
-  requiresAck Boolean @default(false)
-  archived Boolean @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Notice_company", fields: [companyId], references: [id], onDelete: Cascade)
-  postedById String
-  postedBy CompanyMember @relation("Notice_postedBy", fields: [postedById], references: [id], onDelete: Restrict)
-  noticeAcks NoticeAck[] @relation("NoticeAck_notice")
+  id          String        @id @default(cuid())
+  title       String
+  body        String
+  pinned      Boolean       @default(false)
+  requiresAck Boolean       @default(false)
+  archived    Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  companyId   String
+  company     Company       @relation("Notice_company", fields: [companyId], references: [id], onDelete: Cascade)
+  postedById  String
+  postedBy    CompanyMember @relation("Notice_postedBy", fields: [postedById], references: [id], onDelete: Restrict)
+  noticeAcks  NoticeAck[]   @relation("NoticeAck_notice")
+
   @@index([companyId, pinned])
   @@index([postedById])
 }
 
 model NoticeAck {
-  id String @id @default(cuid())
-  ackedAt DateTime @default(now())
+  id       String        @id @default(cuid())
+  ackedAt  DateTime      @default(now())
   noticeId String
-  notice Notice @relation("NoticeAck_notice", fields: [noticeId], references: [id], onDelete: Cascade)
+  notice   Notice        @relation("NoticeAck_notice", fields: [noticeId], references: [id], onDelete: Cascade)
   memberId String
-  member CompanyMember @relation("NoticeAck_member", fields: [memberId], references: [id], onDelete: Cascade)
+  member   CompanyMember @relation("NoticeAck_member", fields: [memberId], references: [id], onDelete: Cascade)
+
   @@unique([noticeId, memberId])
   @@index([memberId])
 }
 
 model Recognition {
-  id String @id @default(cuid())
-  value String
-  message String
+  id             String        @id @default(cuid())
+  value          String
+  message        String
   spotlightUntil DateTime?
-  createdAt DateTime @default(now())
-  companyId String
-  company Company @relation("Recognition_company", fields: [companyId], references: [id], onDelete: Cascade)
-  fromId String
-  from CompanyMember @relation("Recognition_from", fields: [fromId], references: [id], onDelete: Restrict)
-  toId String
-  to CompanyMember @relation("Recognition_to", fields: [toId], references: [id], onDelete: Restrict)
+  createdAt      DateTime      @default(now())
+  companyId      String
+  company        Company       @relation("Recognition_company", fields: [companyId], references: [id], onDelete: Cascade)
+  fromId         String
+  from           CompanyMember @relation("Recognition_from", fields: [fromId], references: [id], onDelete: Restrict)
+  toId           String
+  to             CompanyMember @relation("Recognition_to", fields: [toId], references: [id], onDelete: Restrict)
+
   @@index([companyId, createdAt])
   @@index([fromId])
   @@index([toId])
 }
 
 model InboxRead {
-  id String @id @default(cuid())
-  itemKey String
-  readAt DateTime @default(now())
+  id       String        @id @default(cuid())
+  itemKey  String
+  readAt   DateTime      @default(now())
   memberId String
-  member CompanyMember @relation("InboxRead_member", fields: [memberId], references: [id], onDelete: Cascade)
+  member   CompanyMember @relation("InboxRead_member", fields: [memberId], references: [id], onDelete: Cascade)
+
   @@unique([memberId, itemKey])
 }
 
+model InboxNotification {
+  id        String        @id @default(cuid())
+  type      String
+  title     String
+  message   String
+  target    String
+  entityId  String
+  dedupeKey String        @unique
+  createdAt DateTime      @default(now())
+  readAt    DateTime?
+  companyId String
+  company   Company       @relation("InboxNotification_company", fields: [companyId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    CompanyMember @relation("InboxNotification_member", fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, createdAt])
+  @@index([companyId, entityId])
+}
+
 model GuideProgress {
-  id String @id @default(cuid())
-  step String
-  doneAt DateTime @default(now())
+  id       String        @id @default(cuid())
+  step     String
+  doneAt   DateTime      @default(now())
   memberId String
-  member CompanyMember @relation("GuideProgress_member", fields: [memberId], references: [id], onDelete: Cascade)
+  member   CompanyMember @relation("GuideProgress_member", fields: [memberId], references: [id], onDelete: Cascade)
+
   @@unique([memberId, step])
 }
 
 model Conversation {
-  id String @id @default(cuid())
-  kind ConversationKind
-  name String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Conversation_company", fields: [companyId], references: [id], onDelete: Cascade)
-  createdById String
-  createdBy CompanyMember @relation("Conversation_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
+  id                  String               @id @default(cuid())
+  kind                ConversationKind
+  name                String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  companyId           String
+  company             Company              @relation("Conversation_company", fields: [companyId], references: [id], onDelete: Cascade)
+  createdById         String
+  createdBy           CompanyMember        @relation("Conversation_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
   conversationMembers ConversationMember[] @relation("ConversationMember_conversation")
-  chatMessages ChatMessage[] @relation("ChatMessage_conversation")
+  chatMessages        ChatMessage[]        @relation("ChatMessage_conversation")
+
   @@index([companyId, kind])
   @@index([createdById])
 }
 
 model ConversationMember {
-  id String @id @default(cuid())
-  joinedAt DateTime @default(now())
-  lastReadAt DateTime?
+  id             String        @id @default(cuid())
+  joinedAt       DateTime      @default(now())
+  lastReadAt     DateTime?
   conversationId String
-  conversation Conversation @relation("ConversationMember_conversation", fields: [conversationId], references: [id], onDelete: Cascade)
-  memberId String
-  member CompanyMember @relation("ConversationMember_member", fields: [memberId], references: [id], onDelete: Cascade)
+  conversation   Conversation  @relation("ConversationMember_conversation", fields: [conversationId], references: [id], onDelete: Cascade)
+  memberId       String
+  member         CompanyMember @relation("ConversationMember_member", fields: [memberId], references: [id], onDelete: Cascade)
+
   @@unique([conversationId, memberId])
   @@index([memberId])
 }
 
 model ChatMessage {
-  id String @id @default(cuid())
-  body String
-  createdAt DateTime @default(now())
+  id             String        @id @default(cuid())
+  body           String
+  createdAt      DateTime      @default(now())
   conversationId String
-  conversation Conversation @relation("ChatMessage_conversation", fields: [conversationId], references: [id], onDelete: Cascade)
-  senderId String
-  sender CompanyMember @relation("ChatMessage_sender", fields: [senderId], references: [id], onDelete: Restrict)
+  conversation   Conversation  @relation("ChatMessage_conversation", fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         CompanyMember @relation("ChatMessage_sender", fields: [senderId], references: [id], onDelete: Restrict)
+
   @@index([conversationId, createdAt])
   @@index([senderId])
 }
 
 model Folder {
-  id String @id @default(cuid())
-  name String
-  accessAll Boolean @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Folder_company", fields: [companyId], references: [id], onDelete: Cascade)
-  createdById String
-  createdBy CompanyMember @relation("Folder_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
-  parentId String?
-  parent Folder? @relation("Folder_parent", fields: [parentId], references: [id], onDelete: Cascade)
-  children Folder[] @relation("Folder_parent")
+  id            String         @id @default(cuid())
+  name          String
+  accessAll     Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  companyId     String
+  company       Company        @relation("Folder_company", fields: [companyId], references: [id], onDelete: Cascade)
+  createdById   String
+  createdBy     CompanyMember  @relation("Folder_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
+  parentId      String?
+  parent        Folder?        @relation("Folder_parent", fields: [parentId], references: [id], onDelete: Cascade)
+  children      Folder[]       @relation("Folder_parent")
   folderMembers FolderMember[] @relation("FolderMember_folder")
-  sharedFiles SharedFile[] @relation("SharedFile_folder")
+  sharedFiles   SharedFile[]   @relation("SharedFile_folder")
+
   @@index([companyId])
   @@index([createdById])
   @@index([parentId])
 }
 
 model FolderMember {
-  id String @id @default(cuid())
+  id       String        @id @default(cuid())
   folderId String
-  folder Folder @relation("FolderMember_folder", fields: [folderId], references: [id], onDelete: Cascade)
+  folder   Folder        @relation("FolderMember_folder", fields: [folderId], references: [id], onDelete: Cascade)
   memberId String
-  member CompanyMember @relation("FolderMember_member", fields: [memberId], references: [id], onDelete: Cascade)
+  member   CompanyMember @relation("FolderMember_member", fields: [memberId], references: [id], onDelete: Cascade)
+
   @@unique([folderId, memberId])
   @@index([memberId])
 }
 
 model SharedFile {
-  id String @id @default(cuid())
-  name String
-  mimeType String?
-  sizeBytes Int
-  data Bytes
-  createdAt DateTime @default(now())
-  companyId String
-  company Company @relation("SharedFile_company", fields: [companyId], references: [id], onDelete: Cascade)
-  folderId String
-  folder Folder @relation("SharedFile_folder", fields: [folderId], references: [id], onDelete: Cascade)
+  id           String        @id @default(cuid())
+  name         String
+  mimeType     String?
+  sizeBytes    Int
+  data         Bytes
+  createdAt    DateTime      @default(now())
+  companyId    String
+  company      Company       @relation("SharedFile_company", fields: [companyId], references: [id], onDelete: Cascade)
+  folderId     String
+  folder       Folder        @relation("SharedFile_folder", fields: [folderId], references: [id], onDelete: Cascade)
   uploadedById String
-  uploadedBy CompanyMember @relation("SharedFile_uploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  uploadedBy   CompanyMember @relation("SharedFile_uploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+
   @@index([folderId])
   @@index([companyId])
   @@index([uploadedById])
 }
 
 model Meeting {
-  id String @id @default(cuid())
-  title String
-  startsAt DateTime
-  link String?
-  agenda String?
-  notes String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Meeting_company", fields: [companyId], references: [id], onDelete: Cascade)
-  organiserId String
-  organiser CompanyMember @relation("Meeting_organiser", fields: [organiserId], references: [id], onDelete: Restrict)
+  id               String            @id @default(cuid())
+  title            String
+  startsAt         DateTime
+  link             String?
+  agenda           String?
+  notes            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  companyId        String
+  company          Company           @relation("Meeting_company", fields: [companyId], references: [id], onDelete: Cascade)
+  organiserId      String
+  organiser        CompanyMember     @relation("Meeting_organiser", fields: [organiserId], references: [id], onDelete: Restrict)
   meetingAttendees MeetingAttendee[] @relation("MeetingAttendee_meeting")
+
   @@index([companyId, startsAt])
   @@index([organiserId])
 }
 
 model MeetingAttendee {
-  id String @id @default(cuid())
-  response MeetingResponse @default(PENDING)
+  id        String          @id @default(cuid())
+  response  MeetingResponse @default(PENDING)
   meetingId String
-  meeting Meeting @relation("MeetingAttendee_meeting", fields: [meetingId], references: [id], onDelete: Cascade)
-  memberId String
-  member CompanyMember @relation("MeetingAttendee_member", fields: [memberId], references: [id], onDelete: Cascade)
+  meeting   Meeting         @relation("MeetingAttendee_meeting", fields: [meetingId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    CompanyMember   @relation("MeetingAttendee_member", fields: [memberId], references: [id], onDelete: Cascade)
+
   @@unique([meetingId, memberId])
   @@index([memberId])
 }
 
 model PlanMonth {
-  id String @id @default(cuid())
-  year Int
-  month Int
-  focus String?
-  status PlanMonthStatus @default(UPCOMING)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        String          @id @default(cuid())
+  year      Int
+  month     Int
+  focus     String?
+  status    PlanMonthStatus @default(UPCOMING)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
   companyId String
-  company Company @relation("PlanMonth_company", fields: [companyId], references: [id], onDelete: Cascade)
+  company   Company         @relation("PlanMonth_company", fields: [companyId], references: [id], onDelete: Cascade)
+
   @@unique([companyId, year, month])
 }
 
 model PlanTask {
-  id String @id @default(cuid())
-  area String
-  title String
-  deadline DateTime @db.Date
-  target Decimal @default(0) @db.Decimal(14, 2)
-  actual Decimal @default(0) @db.Decimal(14, 2)
-  unit String @default("units")
-  recoveryPlan String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("PlanTask_company", fields: [companyId], references: [id], onDelete: Cascade)
-  ownerId String
-  owner CompanyMember @relation("PlanTask_owner", fields: [ownerId], references: [id], onDelete: Restrict)
+  id            String        @id @default(cuid())
+  area          String
+  title         String
+  deadline      DateTime      @db.Date
+  target        Decimal       @default(0) @db.Decimal(14, 2)
+  actual        Decimal       @default(0) @db.Decimal(14, 2)
+  unit          String        @default("units")
+  recoveryPlan  String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  companyId     String
+  company       Company       @relation("PlanTask_company", fields: [companyId], references: [id], onDelete: Cascade)
+  ownerId       String
+  owner         CompanyMember @relation("PlanTask_owner", fields: [ownerId], references: [id], onDelete: Restrict)
   carriedFromId String?
-  carriedFrom PlanTask? @relation("PlanTask_carriedFrom", fields: [carriedFromId], references: [id], onDelete: SetNull)
-  carriedTo PlanTask[] @relation("PlanTask_carriedFrom")
+  carriedFrom   PlanTask?     @relation("PlanTask_carriedFrom", fields: [carriedFromId], references: [id], onDelete: SetNull)
+  carriedTo     PlanTask[]    @relation("PlanTask_carriedFrom")
+
   @@index([companyId, deadline])
   @@index([ownerId])
   @@index([carriedFromId])
 }
 
 model Institution {
-  id String @id @default(cuid())
-  name String
-  kind String @default("School")
-  city String?
-  address String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Institution_company", fields: [companyId], references: [id], onDelete: Cascade)
-  contacts Contact[] @relation("Contact_institution")
-  deals Deal[] @relation("Deal_institution")
-  projects Project[] @relation("Project_institution")
-  programmes Programme[] @relation("Programme_institution")
+  id             String          @id @default(cuid())
+  name           String
+  kind           String          @default("School")
+  city           String?
+  address        String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  companyId      String
+  company        Company         @relation("Institution_company", fields: [companyId], references: [id], onDelete: Cascade)
+  contacts       Contact[]       @relation("Contact_institution")
+  deals          Deal[]          @relation("Deal_institution")
+  projects       Project[]       @relation("Project_institution")
+  programmes     Programme[]     @relation("Programme_institution")
   schoolSessions SchoolSession[] @relation("SchoolSession_institution")
-  workshops Workshop[] @relation("Workshop_institution")
+  workshops      Workshop[]      @relation("Workshop_institution")
+
   @@unique([companyId, name])
 }
 
 model Contact {
-  id String @id @default(cuid())
-  name String
-  title String?
-  phone String?
-  email String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Contact_company", fields: [companyId], references: [id], onDelete: Cascade)
+  id            String       @id @default(cuid())
+  name          String
+  title         String?
+  phone         String?
+  email         String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  companyId     String
+  company       Company      @relation("Contact_company", fields: [companyId], references: [id], onDelete: Cascade)
   institutionId String?
-  institution Institution? @relation("Contact_institution", fields: [institutionId], references: [id], onDelete: SetNull)
+  institution   Institution? @relation("Contact_institution", fields: [institutionId], references: [id], onDelete: SetNull)
+
   @@index([companyId])
   @@index([institutionId])
 }
 
 model Deal {
-  id String @id @default(cuid())
-  name String
-  value Decimal @default(0) @db.Decimal(14, 2)
-  stage DealStage @default(PROSPECT)
-  expectedClose DateTime? @db.Date
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Deal_company", fields: [companyId], references: [id], onDelete: Cascade)
+  id            String         @id @default(cuid())
+  name          String
+  value         Decimal        @default(0) @db.Decimal(14, 2)
+  stage         DealStage      @default(PROSPECT)
+  expectedClose DateTime?      @db.Date
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  companyId     String
+  company       Company        @relation("Deal_company", fields: [companyId], references: [id], onDelete: Cascade)
   institutionId String
-  institution Institution @relation("Deal_institution", fields: [institutionId], references: [id], onDelete: Restrict)
-  ownerId String?
-  owner CompanyMember? @relation("Deal_owner", fields: [ownerId], references: [id], onDelete: SetNull)
-  leads Lead[] @relation("Lead_convertedDeal")
-  followUps FollowUp[] @relation("FollowUp_deal")
-  projects Project[] @relation("Project_deal")
+  institution   Institution    @relation("Deal_institution", fields: [institutionId], references: [id], onDelete: Restrict)
+  ownerId       String?
+  owner         CompanyMember? @relation("Deal_owner", fields: [ownerId], references: [id], onDelete: SetNull)
+  leads         Lead[]         @relation("Lead_convertedDeal")
+  followUps     FollowUp[]     @relation("FollowUp_deal")
+  projects      Project[]      @relation("Project_deal")
+
   @@index([companyId, stage])
   @@index([ownerId])
   @@index([institutionId])
 }
 
 model Lead {
-  id String @id @default(cuid())
-  contactName String
+  id              String         @id @default(cuid())
+  contactName     String
   institutionName String
-  source String @default("Website")
-  status LeadStatus @default(NEW)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Lead_company", fields: [companyId], references: [id], onDelete: Cascade)
-  ownerId String?
-  owner CompanyMember? @relation("Lead_owner", fields: [ownerId], references: [id], onDelete: SetNull)
+  source          String         @default("Website")
+  status          LeadStatus     @default(NEW)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  companyId       String
+  company         Company        @relation("Lead_company", fields: [companyId], references: [id], onDelete: Cascade)
+  ownerId         String?
+  owner           CompanyMember? @relation("Lead_owner", fields: [ownerId], references: [id], onDelete: SetNull)
   convertedDealId String?
-  convertedDeal Deal? @relation("Lead_convertedDeal", fields: [convertedDealId], references: [id], onDelete: SetNull)
+  convertedDeal   Deal?          @relation("Lead_convertedDeal", fields: [convertedDealId], references: [id], onDelete: SetNull)
+
   @@index([companyId, status])
   @@index([ownerId])
   @@index([convertedDealId])
 }
 
 model FollowUp {
-  id String @id @default(cuid())
-  kind FollowUpKind @default(CALL)
-  what String
-  dueDate DateTime @db.Date
-  doneAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("FollowUp_company", fields: [companyId], references: [id], onDelete: Cascade)
+  id          String        @id @default(cuid())
+  kind        FollowUpKind  @default(CALL)
+  what        String
+  dueDate     DateTime      @db.Date
+  doneAt      DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  companyId   String
+  company     Company       @relation("FollowUp_company", fields: [companyId], references: [id], onDelete: Cascade)
   forMemberId String
-  forMember CompanyMember @relation("FollowUp_forMember", fields: [forMemberId], references: [id], onDelete: Restrict)
+  forMember   CompanyMember @relation("FollowUp_forMember", fields: [forMemberId], references: [id], onDelete: Restrict)
   createdById String
-  createdBy CompanyMember @relation("FollowUp_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
-  dealId String?
-  deal Deal? @relation("FollowUp_deal", fields: [dealId], references: [id], onDelete: SetNull)
+  createdBy   CompanyMember @relation("FollowUp_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
+  dealId      String?
+  deal        Deal?         @relation("FollowUp_deal", fields: [dealId], references: [id], onDelete: SetNull)
+
   @@index([companyId, dueDate])
   @@index([forMemberId])
   @@index([createdById])
@@ -652,77 +739,81 @@ model FollowUp {
 }
 
 model CommissionStatement {
-  id String @id @default(cuid())
-  year Int
-  month Int
-  status CommissionStatus @default(DRAFT)
-  preparedAt DateTime?
-  approvedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("CommissionStatement_company", fields: [companyId], references: [id], onDelete: Cascade)
-  preparedById String?
-  preparedBy CompanyMember? @relation("CommissionStatement_preparedBy", fields: [preparedById], references: [id], onDelete: SetNull)
-  approvedById String?
-  approvedBy CompanyMember? @relation("CommissionStatement_approvedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  id              String           @id @default(cuid())
+  year            Int
+  month           Int
+  status          CommissionStatus @default(DRAFT)
+  preparedAt      DateTime?
+  approvedAt      DateTime?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  companyId       String
+  company         Company          @relation("CommissionStatement_company", fields: [companyId], references: [id], onDelete: Cascade)
+  preparedById    String?
+  preparedBy      CompanyMember?   @relation("CommissionStatement_preparedBy", fields: [preparedById], references: [id], onDelete: SetNull)
+  approvedById    String?
+  approvedBy      CompanyMember?   @relation("CommissionStatement_approvedBy", fields: [approvedById], references: [id], onDelete: SetNull)
   commissionLines CommissionLine[] @relation("CommissionLine_statement")
+
   @@unique([companyId, year, month])
   @@index([preparedById])
   @@index([approvedById])
 }
 
 model CommissionLine {
-  id String @id @default(cuid())
-  invoiceRef String
-  cashReceived Decimal @db.Decimal(14, 2)
-  baseAmount Decimal @db.Decimal(14, 2)
-  commission Decimal @db.Decimal(14, 2)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  statementId String
-  statement CommissionStatement @relation("CommissionLine_statement", fields: [statementId], references: [id], onDelete: Cascade)
-  dealOwnerId String
-  dealOwner CompanyMember @relation("CommissionLine_dealOwner", fields: [dealOwnerId], references: [id], onDelete: Restrict)
-  companyId String
-  company Company @relation("CommissionLine_company", fields: [companyId], references: [id], onDelete: Cascade)
+  id           String              @id @default(cuid())
+  invoiceRef   String
+  cashReceived Decimal             @db.Decimal(14, 2)
+  baseAmount   Decimal             @db.Decimal(14, 2)
+  commission   Decimal             @db.Decimal(14, 2)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  statementId  String
+  statement    CommissionStatement @relation("CommissionLine_statement", fields: [statementId], references: [id], onDelete: Cascade)
+  dealOwnerId  String
+  dealOwner    CompanyMember       @relation("CommissionLine_dealOwner", fields: [dealOwnerId], references: [id], onDelete: Restrict)
+  companyId    String
+  company      Company             @relation("CommissionLine_company", fields: [companyId], references: [id], onDelete: Cascade)
+
   @@index([statementId])
   @@index([dealOwnerId])
   @@index([companyId])
 }
 
 model LeaveType {
-  id String @id @default(cuid())
-  name String
-  daysPerYear Int?
-  unlimited Boolean @default(false)
-  active Boolean @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("LeaveType_company", fields: [companyId], references: [id], onDelete: Cascade)
+  id            String         @id @default(cuid())
+  name          String
+  daysPerYear   Int?
+  unlimited     Boolean        @default(false)
+  active        Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  companyId     String
+  company       Company        @relation("LeaveType_company", fields: [companyId], references: [id], onDelete: Cascade)
   leaveRequests LeaveRequest[] @relation("LeaveRequest_leaveType")
+
   @@unique([companyId, name])
 }
 
 model LeaveRequest {
-  id String @id @default(cuid())
-  fromDate DateTime @db.Date
-  toDate DateTime @db.Date
-  days Decimal @db.Decimal(5, 1)
-  reason String?
-  status LeaveStatus @default(PENDING)
-  decidedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("LeaveRequest_company", fields: [companyId], references: [id], onDelete: Cascade)
-  memberId String
-  member CompanyMember @relation("LeaveRequest_member", fields: [memberId], references: [id], onDelete: Restrict)
+  id          String         @id @default(cuid())
+  fromDate    DateTime       @db.Date
+  toDate      DateTime       @db.Date
+  days        Decimal        @db.Decimal(5, 1)
+  reason      String?
+  status      LeaveStatus    @default(PENDING)
+  decidedAt   DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  companyId   String
+  company     Company        @relation("LeaveRequest_company", fields: [companyId], references: [id], onDelete: Cascade)
+  memberId    String
+  member      CompanyMember  @relation("LeaveRequest_member", fields: [memberId], references: [id], onDelete: Restrict)
   leaveTypeId String
-  leaveType LeaveType @relation("LeaveRequest_leaveType", fields: [leaveTypeId], references: [id], onDelete: Restrict)
+  leaveType   LeaveType      @relation("LeaveRequest_leaveType", fields: [leaveTypeId], references: [id], onDelete: Restrict)
   decidedById String?
-  decidedBy CompanyMember? @relation("LeaveRequest_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedBy   CompanyMember? @relation("LeaveRequest_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
   @@index([companyId, status])
   @@index([memberId])
   @@index([leaveTypeId])
@@ -730,23 +821,26 @@ model LeaveRequest {
 }
 
 model Project {
-  id String @id @default(cuid())
-  name String
-  stage ProjectStage @default(CREATE)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Project_company", fields: [companyId], references: [id], onDelete: Cascade)
-  institutionId String?
-  institution Institution? @relation("Project_institution", fields: [institutionId], references: [id], onDelete: SetNull)
-  leadId String
-  lead CompanyMember @relation("Project_lead", fields: [leadId], references: [id], onDelete: Restrict)
-  dealId String?
-  deal Deal? @relation("Project_deal", fields: [dealId], references: [id], onDelete: SetNull)
-  projectMembers ProjectMember[] @relation("ProjectMember_project")
-  projectTasks ProjectTask[] @relation("ProjectTask_project")
-  milestones Milestone[] @relation("Milestone_project")
+  id                String            @id @default(cuid())
+  name              String
+  deadline          DateTime?         @db.Date
+  stage             ProjectStage      @default(CREATE)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  companyId         String
+  company           Company           @relation("Project_company", fields: [companyId], references: [id], onDelete: Cascade)
+  institutionId     String?
+  institution       Institution?      @relation("Project_institution", fields: [institutionId], references: [id], onDelete: SetNull)
+  leadId            String
+  lead              CompanyMember     @relation("Project_lead", fields: [leadId], references: [id], onDelete: Restrict)
+  dealId            String?
+  deal              Deal?             @relation("Project_deal", fields: [dealId], references: [id], onDelete: SetNull)
+  projectMembers    ProjectMember[]   @relation("ProjectMember_project")
+  projectTasks      ProjectTask[]     @relation("ProjectTask_project")
+  projectDocuments  ProjectDocument[] @relation("ProjectDocument_project")
+  milestones        Milestone[]       @relation("Milestone_project")
   projectActivities ProjectActivity[] @relation("ProjectActivity_project")
+
   @@index([companyId, stage])
   @@index([institutionId])
   @@index([leadId])
@@ -754,240 +848,292 @@ model Project {
 }
 
 model ProjectMember {
-  id String @id @default(cuid())
-  addedAt DateTime @default(now())
+  id        String        @id @default(cuid())
+  addedAt   DateTime      @default(now())
   projectId String
-  project Project @relation("ProjectMember_project", fields: [projectId], references: [id], onDelete: Cascade)
-  memberId String
-  member CompanyMember @relation("ProjectMember_member", fields: [memberId], references: [id], onDelete: Cascade)
+  project   Project       @relation("ProjectMember_project", fields: [projectId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    CompanyMember @relation("ProjectMember_member", fields: [memberId], references: [id], onDelete: Cascade)
+
   @@unique([projectId, memberId])
   @@index([memberId])
 }
 
 model ProjectTask {
-  id String @id @default(cuid())
-  title String
-  dueDate DateTime? @db.Date
-  progress Int @default(0)
-  updateRequested Boolean @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  projectId String
-  project Project @relation("ProjectTask_project", fields: [projectId], references: [id], onDelete: Cascade)
-  assigneeId String?
-  assignee CompanyMember? @relation("ProjectTask_assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  taskComments TaskComment[] @relation("TaskComment_task")
+  id              String           @id @default(cuid())
+  title           String
+  dueDate         DateTime?        @db.Date
+  progress        Int              @default(0)
+  updateRequested Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  projectId       String
+  project         Project          @relation("ProjectTask_project", fields: [projectId], references: [id], onDelete: Cascade)
+  assigneeId      String?
+  assignee        CompanyMember?   @relation("ProjectTask_assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  taskComments    TaskComment[]    @relation("TaskComment_task")
+  workUpdates     TaskWorkUpdate[] @relation("TaskWorkUpdate_task")
+
   @@index([projectId])
   @@index([assigneeId])
 }
 
 model TaskComment {
-  id String @id @default(cuid())
-  body String
-  createdAt DateTime @default(now())
-  taskId String
-  task ProjectTask @relation("TaskComment_task", fields: [taskId], references: [id], onDelete: Cascade)
-  authorId String
-  author CompanyMember @relation("TaskComment_author", fields: [authorId], references: [id], onDelete: Restrict)
+  id        String        @id @default(cuid())
+  body      String
+  createdAt DateTime      @default(now())
+  taskId    String
+  task      ProjectTask   @relation("TaskComment_task", fields: [taskId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    CompanyMember @relation("TaskComment_author", fields: [authorId], references: [id], onDelete: Restrict)
+
   @@index([taskId])
   @@index([authorId])
 }
 
+model TaskWorkUpdate {
+  id          String            @id @default(cuid())
+  report      String
+  issues      String?
+  progress    Int
+  createdAt   DateTime          @default(now())
+  taskId      String
+  task        ProjectTask       @relation("TaskWorkUpdate_task", fields: [taskId], references: [id], onDelete: Cascade)
+  authorId    String
+  author      CompanyMember     @relation("TaskWorkUpdate_author", fields: [authorId], references: [id], onDelete: Restrict)
+  attachments ProjectDocument[] @relation("ProjectDocument_taskUpdate")
+
+  @@index([taskId, createdAt])
+  @@index([authorId])
+}
+
+model ProjectDocument {
+  id           String          @id @default(cuid())
+  name         String
+  mimeType     String?
+  sizeBytes    Int
+  data         Bytes
+  stage        ProjectStage
+  createdAt    DateTime        @default(now())
+  projectId    String
+  project      Project         @relation("ProjectDocument_project", fields: [projectId], references: [id], onDelete: Cascade)
+  uploaderId   String
+  uploader     CompanyMember   @relation("ProjectDocument_uploader", fields: [uploaderId], references: [id], onDelete: Restrict)
+  taskUpdateId String?
+  taskUpdate   TaskWorkUpdate? @relation("ProjectDocument_taskUpdate", fields: [taskUpdateId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, stage, createdAt])
+  @@index([uploaderId])
+  @@index([taskUpdateId])
+}
+
 model Milestone {
-  id String @id @default(cuid())
-  title String
-  dueDate DateTime? @db.Date
-  doneAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        String    @id @default(cuid())
+  title     String
+  dueDate   DateTime? @db.Date
+  doneAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
   projectId String
-  project Project @relation("Milestone_project", fields: [projectId], references: [id], onDelete: Cascade)
+  project   Project   @relation("Milestone_project", fields: [projectId], references: [id], onDelete: Cascade)
+
   @@index([projectId])
 }
 
 model ProjectActivity {
-  id String @id @default(cuid())
-  action String
-  detail String?
-  createdAt DateTime @default(now())
+  id        String         @id @default(cuid())
+  action    String
+  detail    String?
+  createdAt DateTime       @default(now())
   projectId String
-  project Project @relation("ProjectActivity_project", fields: [projectId], references: [id], onDelete: Cascade)
-  actorId String?
-  actor CompanyMember? @relation("ProjectActivity_actor", fields: [actorId], references: [id], onDelete: SetNull)
+  project   Project        @relation("ProjectActivity_project", fields: [projectId], references: [id], onDelete: Cascade)
+  actorId   String?
+  actor     CompanyMember? @relation("ProjectActivity_actor", fields: [actorId], references: [id], onDelete: SetNull)
+
   @@index([projectId, createdAt])
   @@index([actorId])
 }
 
 model WorkLog {
-  id String @id @default(cuid())
-  workDate DateTime @db.Date
-  startTime String
-  endTime String
-  lunchMinutes Int @default(0)
-  hours Decimal @db.Decimal(5, 2)
-  note String
-  fileName String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("WorkLog_company", fields: [companyId], references: [id], onDelete: Cascade)
-  memberId String
-  member CompanyMember @relation("WorkLog_member", fields: [memberId], references: [id], onDelete: Restrict)
+  id           String        @id @default(cuid())
+  workDate     DateTime      @db.Date
+  startTime    String
+  endTime      String
+  lunchMinutes Int           @default(0)
+  hours        Decimal       @db.Decimal(5, 2)
+  note         String
+  fileName     String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  companyId    String
+  company      Company       @relation("WorkLog_company", fields: [companyId], references: [id], onDelete: Cascade)
+  memberId     String
+  member       CompanyMember @relation("WorkLog_member", fields: [memberId], references: [id], onDelete: Restrict)
+
   @@index([companyId, memberId, workDate])
   @@index([memberId])
 }
 
 model Timesheet {
-  id String @id @default(cuid())
-  weekStart DateTime @db.Date
-  status TimesheetStatus @default(DRAFT)
+  id          String          @id @default(cuid())
+  weekStart   DateTime        @db.Date
+  status      TimesheetStatus @default(DRAFT)
   submittedAt DateTime?
-  decidedAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Timesheet_company", fields: [companyId], references: [id], onDelete: Cascade)
-  memberId String
-  member CompanyMember @relation("Timesheet_member", fields: [memberId], references: [id], onDelete: Restrict)
+  decidedAt   DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  companyId   String
+  company     Company         @relation("Timesheet_company", fields: [companyId], references: [id], onDelete: Cascade)
+  memberId    String
+  member      CompanyMember   @relation("Timesheet_member", fields: [memberId], references: [id], onDelete: Restrict)
   decidedById String?
-  decidedBy CompanyMember? @relation("Timesheet_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedBy   CompanyMember?  @relation("Timesheet_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
   @@unique([memberId, weekStart])
   @@index([companyId, status])
   @@index([decidedById])
 }
 
 model Checklist {
-  id String @id @default(cuid())
-  title String
-  frequency ChecklistFrequency @default(DAILY)
-  photoRequired Boolean @default(false)
-  active Boolean @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Checklist_company", fields: [companyId], references: [id], onDelete: Cascade)
-  assigneeId String?
-  assignee CompanyMember? @relation("Checklist_assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
-  checklistItems ChecklistItem[] @relation("ChecklistItem_checklist")
+  id             String             @id @default(cuid())
+  title          String
+  frequency      ChecklistFrequency @default(DAILY)
+  photoRequired  Boolean            @default(false)
+  active         Boolean            @default(true)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  companyId      String
+  company        Company            @relation("Checklist_company", fields: [companyId], references: [id], onDelete: Cascade)
+  assigneeId     String?
+  assignee       CompanyMember?     @relation("Checklist_assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  checklistItems ChecklistItem[]    @relation("ChecklistItem_checklist")
+
   @@index([companyId])
   @@index([assigneeId])
 }
 
 model ChecklistItem {
-  id String @id @default(cuid())
-  text String
-  sortOrder Int @default(0)
-  checklistId String
-  checklist Checklist @relation("ChecklistItem_checklist", fields: [checklistId], references: [id], onDelete: Cascade)
+  id             String          @id @default(cuid())
+  text           String
+  sortOrder      Int             @default(0)
+  checklistId    String
+  checklist      Checklist       @relation("ChecklistItem_checklist", fields: [checklistId], references: [id], onDelete: Cascade)
   checklistTicks ChecklistTick[] @relation("ChecklistTick_item")
+
   @@index([checklistId])
 }
 
 model ChecklistTick {
-  id String @id @default(cuid())
-  forDate DateTime @db.Date
-  note String?
+  id        String        @id @default(cuid())
+  forDate   DateTime      @db.Date
+  note      String?
   photoName String?
-  tickedAt DateTime @default(now())
-  itemId String
-  item ChecklistItem @relation("ChecklistTick_item", fields: [itemId], references: [id], onDelete: Cascade)
-  memberId String
-  member CompanyMember @relation("ChecklistTick_member", fields: [memberId], references: [id], onDelete: Cascade)
+  tickedAt  DateTime      @default(now())
+  itemId    String
+  item      ChecklistItem @relation("ChecklistTick_item", fields: [itemId], references: [id], onDelete: Cascade)
+  memberId  String
+  member    CompanyMember @relation("ChecklistTick_member", fields: [memberId], references: [id], onDelete: Cascade)
+
   @@unique([itemId, memberId, forDate])
   @@index([memberId])
 }
 
 model ExpenseClaim {
-  id String @id @default(cuid())
-  category ExpenseCategory
-  amount Decimal @db.Decimal(14, 2)
-  approvedAmount Decimal? @db.Decimal(14, 2)
-  note String?
-  receiptName String
-  status ExpenseStatus @default(PENDING)
-  decidedAt DateTime?
-  paidAt DateTime?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("ExpenseClaim_company", fields: [companyId], references: [id], onDelete: Cascade)
-  memberId String
-  member CompanyMember @relation("ExpenseClaim_member", fields: [memberId], references: [id], onDelete: Restrict)
-  decidedById String?
-  decidedBy CompanyMember? @relation("ExpenseClaim_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+  id             String          @id @default(cuid())
+  category       ExpenseCategory
+  amount         Decimal         @db.Decimal(14, 2)
+  approvedAmount Decimal?        @db.Decimal(14, 2)
+  note           String?
+  receiptName    String
+  status         ExpenseStatus   @default(PENDING)
+  decidedAt      DateTime?
+  paidAt         DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  companyId      String
+  company        Company         @relation("ExpenseClaim_company", fields: [companyId], references: [id], onDelete: Cascade)
+  memberId       String
+  member         CompanyMember   @relation("ExpenseClaim_member", fields: [memberId], references: [id], onDelete: Restrict)
+  decidedById    String?
+  decidedBy      CompanyMember?  @relation("ExpenseClaim_decidedBy", fields: [decidedById], references: [id], onDelete: SetNull)
+
   @@index([companyId, status])
   @@index([memberId])
   @@index([decidedById])
 }
 
 model HelpdeskTicket {
-  id String @id @default(cuid())
-  category String
-  description String
-  priority TicketPriority @default(NORMAL)
-  status TicketStatus @default(OPEN)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("HelpdeskTicket_company", fields: [companyId], references: [id], onDelete: Cascade)
-  requesterId String
-  requester CompanyMember @relation("HelpdeskTicket_requester", fields: [requesterId], references: [id], onDelete: Restrict)
-  assigneeId String?
-  assignee CompanyMember? @relation("HelpdeskTicket_assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  id               String            @id @default(cuid())
+  category         String
+  description      String
+  priority         TicketPriority    @default(NORMAL)
+  status           TicketStatus      @default(OPEN)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  companyId        String
+  company          Company           @relation("HelpdeskTicket_company", fields: [companyId], references: [id], onDelete: Cascade)
+  requesterId      String
+  requester        CompanyMember     @relation("HelpdeskTicket_requester", fields: [requesterId], references: [id], onDelete: Restrict)
+  assigneeId       String?
+  assignee         CompanyMember?    @relation("HelpdeskTicket_assignee", fields: [assigneeId], references: [id], onDelete: SetNull)
   helpdeskComments HelpdeskComment[] @relation("HelpdeskComment_ticket")
+
   @@index([companyId, status])
   @@index([requesterId])
   @@index([assigneeId])
 }
 
 model HelpdeskComment {
-  id String @id @default(cuid())
-  body String
-  createdAt DateTime @default(now())
-  ticketId String
-  ticket HelpdeskTicket @relation("HelpdeskComment_ticket", fields: [ticketId], references: [id], onDelete: Cascade)
-  authorId String
-  author CompanyMember @relation("HelpdeskComment_author", fields: [authorId], references: [id], onDelete: Restrict)
+  id        String         @id @default(cuid())
+  body      String
+  createdAt DateTime       @default(now())
+  ticketId  String
+  ticket    HelpdeskTicket @relation("HelpdeskComment_ticket", fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    CompanyMember  @relation("HelpdeskComment_author", fields: [authorId], references: [id], onDelete: Restrict)
+
   @@index([ticketId])
   @@index([authorId])
 }
 
 model Programme {
-  id String @id @default(cuid())
-  academicYear String
-  weekday Int
-  startTime String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Programme_company", fields: [companyId], references: [id], onDelete: Cascade)
-  institutionId String
-  institution Institution @relation("Programme_institution", fields: [institutionId], references: [id], onDelete: Restrict)
-  trainerId String
-  trainer CompanyMember @relation("Programme_trainer", fields: [trainerId], references: [id], onDelete: Restrict)
+  id             String          @id @default(cuid())
+  academicYear   String
+  weekday        Int
+  startTime      String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  companyId      String
+  company        Company         @relation("Programme_company", fields: [companyId], references: [id], onDelete: Cascade)
+  institutionId  String
+  institution    Institution     @relation("Programme_institution", fields: [institutionId], references: [id], onDelete: Restrict)
+  trainerId      String
+  trainer        CompanyMember   @relation("Programme_trainer", fields: [trainerId], references: [id], onDelete: Restrict)
   schoolSessions SchoolSession[] @relation("SchoolSession_programme")
+
   @@index([companyId])
   @@index([institutionId])
   @@index([trainerId])
 }
 
 model SchoolSession {
-  id String @id @default(cuid())
-  sessionDate DateTime @db.Date
-  startTime String
-  status SessionStatus @default(SCHEDULED)
-  topic String?
-  notes String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("SchoolSession_company", fields: [companyId], references: [id], onDelete: Cascade)
-  programmeId String?
-  programme Programme? @relation("SchoolSession_programme", fields: [programmeId], references: [id], onDelete: SetNull)
+  id            String        @id @default(cuid())
+  sessionDate   DateTime      @db.Date
+  startTime     String
+  status        SessionStatus @default(SCHEDULED)
+  topic         String?
+  notes         String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  companyId     String
+  company       Company       @relation("SchoolSession_company", fields: [companyId], references: [id], onDelete: Cascade)
+  programmeId   String?
+  programme     Programme?    @relation("SchoolSession_programme", fields: [programmeId], references: [id], onDelete: SetNull)
   institutionId String
-  institution Institution @relation("SchoolSession_institution", fields: [institutionId], references: [id], onDelete: Restrict)
-  trainerId String
-  trainer CompanyMember @relation("SchoolSession_trainer", fields: [trainerId], references: [id], onDelete: Restrict)
+  institution   Institution   @relation("SchoolSession_institution", fields: [institutionId], references: [id], onDelete: Restrict)
+  trainerId     String
+  trainer       CompanyMember @relation("SchoolSession_trainer", fields: [trainerId], references: [id], onDelete: Restrict)
+
   @@index([companyId, sessionDate])
   @@index([trainerId])
   @@index([programmeId])
@@ -995,42 +1141,882 @@ model SchoolSession {
 }
 
 model Workshop {
-  id String @id @default(cuid())
-  name String
-  kind WorkshopKind @default(WORKSHOP)
-  host String?
-  startDate DateTime? @db.Date
-  endDate DateTime? @db.Date
-  days Int @default(1)
-  fee Decimal @default(0) @db.Decimal(14, 2)
-  feePayer FeePayer @default(PARTICIPANT)
-  places Int?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  companyId String
-  company Company @relation("Workshop_company", fields: [companyId], references: [id], onDelete: Cascade)
-  institutionId String?
-  institution Institution? @relation("Workshop_institution", fields: [institutionId], references: [id], onDelete: SetNull)
+  id                   String                @id @default(cuid())
+  name                 String
+  kind                 WorkshopKind          @default(WORKSHOP)
+  host                 String?
+  startDate            DateTime?             @db.Date
+  endDate              DateTime?             @db.Date
+  days                 Int                   @default(1)
+  fee                  Decimal               @default(0) @db.Decimal(14, 2)
+  feePayer             FeePayer              @default(PARTICIPANT)
+  places               Int?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  companyId            String
+  company              Company               @relation("Workshop_company", fields: [companyId], references: [id], onDelete: Cascade)
+  institutionId        String?
+  institution          Institution?          @relation("Workshop_institution", fields: [institutionId], references: [id], onDelete: SetNull)
   workshopParticipants WorkshopParticipant[] @relation("WorkshopParticipant_workshop")
+
   @@index([companyId])
   @@index([institutionId])
 }
 
 model WorkshopParticipant {
-  id String @id @default(cuid())
-  name String
-  email String?
-  feePaid Boolean @default(false)
-  receiptNo String?
-  attendedDays Int @default(0)
+  id            String   @id @default(cuid())
+  name          String
+  email         String?
+  feePaid       Boolean  @default(false)
+  receiptNo     String?
+  attendedDays  Int      @default(0)
   certificateNo String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  workshopId String
-  workshop Workshop @relation("WorkshopParticipant_workshop", fields: [workshopId], references: [id], onDelete: Cascade)
-  companyId String
-  company Company @relation("WorkshopParticipant_company", fields: [companyId], references: [id], onDelete: Cascade)
-  @@index([workshopId])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  workshopId    String
+  workshop      Workshop @relation("WorkshopParticipant_workshop", fields: [workshopId], references: [id], onDelete: Cascade)
+  companyId     String
+  company       Company  @relation("WorkshopParticipant_company", fields: [companyId], references: [id], onDelete: Cascade)
+
   @@unique([companyId, receiptNo])
   @@unique([companyId, certificateNo])
+  @@index([workshopId])
+}
+
+// Inventory and purchasing additions. Existing User, Company and CompanyMember
+// models remain the single source of truth for identity, tenancy and permissions.
+model Vendor {
+  id             String          @id @default(cuid())
+  companyId      String
+  vendorCode     String
+  name           String
+  contact        String
+  phone          String
+  email          String
+  gstin          String?
+  state          String
+  paymentTerms   String          @default("30 Days")
+  status         String          @default("Active")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  company        Company         @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  purchaseOrders PurchaseOrder[]
+  vendorBills    VendorBill[]
+  goodsReceipts  GoodsReceipt[]
+
+  @@unique([companyId, vendorCode])
+  @@unique([companyId, gstin])
+  @@index([companyId, name])
+  @@index([companyId, status])
+  @@map("vendors")
+}
+
+model PurchaseOrder {
+  id              String                  @id @default(cuid())
+  companyId       String
+  poNumber        String
+  vendorId        String
+  orderDate       DateTime                @default(now())
+  expectedDate    DateTime
+  subtotal        Decimal                 @db.Decimal(12, 2)
+  gstEnabled      Boolean                 @default(false)
+  gstRate         Decimal                 @default(0) @db.Decimal(5, 2)
+  gstAmount       Decimal                 @default(0) @db.Decimal(12, 2)
+  totalAmount     Decimal                 @db.Decimal(12, 2)
+  status          String                  @default("Draft")
+  notes           String?
+  approvalRemarks String?
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+  company         Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  vendor          Vendor                  @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  items           PurchaseOrderItem[]
+  approvals       PurchaseOrderApproval[]
+  goodsReceipts   GoodsReceipt[]
+  vendorBills     VendorBill[]
+
+  @@unique([companyId, poNumber])
+  @@index([companyId, status])
+  @@index([vendorId])
+  @@map("purchase_orders")
+}
+
+model PurchaseOrderItem {
+  id              String        @id @default(cuid())
+  purchaseOrderId String
+  name            String
+  sku             String?
+  quantity        Int
+  unitPrice       Decimal       @db.Decimal(12, 2)
+  totalPrice      Decimal       @db.Decimal(12, 2)
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+
+  @@index([purchaseOrderId])
+  @@map("purchase_order_items")
+}
+
+model StockItem {
+  id           String             @id @default(cuid())
+  companyId    String
+  sku          String
+  name         String
+  category     String?
+  unit         String             @default("pcs")
+  location     String?
+  storageType  String             @default("box")
+  reorderLevel Int                @default(0)
+  quantity     Int                @default(0)
+  active       Boolean            @default(true)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  company      Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  movements    StockMovement[]
+  receiptItems GoodsReceiptItem[]
+
+  @@unique([companyId, sku])
+  @@index([companyId, active])
+  @@index([companyId, category])
+  @@map("stock_items")
+}
+
+model StockMovement {
+  id           String    @id @default(cuid())
+  companyId    String
+  stockItemId  String
+  type         String
+  quantity     Int
+  balanceAfter Int
+  reference    String?
+  note         String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  stockItem    StockItem @relation(fields: [stockItemId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@index([stockItemId, createdAt])
+  @@map("stock_movements")
+}
+
+model StockRequest {
+  id            String   @id @default(cuid())
+  companyId     String
+  requestedById String
+  status        String   @default("Pending")
+  reason        String?
+  items         Json
+  decisionNote  String?
+  decidedById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, status])
+  @@index([requestedById])
+  @@map("stock_requests")
+}
+
+// Purchase approval audit history (the table was created by the earlier migration).
+model PurchaseOrderApproval {
+  id              String        @id
+  companyId       String
+  purchaseOrderId String
+  actorId         String
+  action          String
+  fromStatus      String?
+  toStatus        String
+  remarks         String?
+  createdAt       DateTime      @default(now())
+  company         Company       @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  purchaseOrder   PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  actor           User          @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([companyId, createdAt])
+  @@index([purchaseOrderId, createdAt])
+  @@index([actorId])
+  @@map("purchase_order_approvals")
+}
+
+model GoodsReceipt {
+  id              String             @id @default(cuid())
+  companyId       String
+  purchaseOrderId String
+  vendorId        String
+  grnNumber       String
+  receivedDate    DateTime           @default(now())
+  deliveryNote    String?
+  remarks         String?
+  createdById     String?
+  createdAt       DateTime           @default(now())
+  company         Company            @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  purchaseOrder   PurchaseOrder      @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  vendor          Vendor             @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  items           GoodsReceiptItem[]
+
+  @@unique([companyId, grnNumber])
+  @@index([companyId, receivedDate])
+  @@index([purchaseOrderId])
+  @@map("goods_receipts")
+}
+
+model GoodsReceiptItem {
+  id                  String       @id @default(cuid())
+  goodsReceiptId      String
+  purchaseOrderItemId String?
+  stockItemId         String?
+  itemName            String
+  sku                 String?
+  quantityReceived    Int
+  quantityAccepted    Int
+  quantityDamaged     Int          @default(0)
+  unit                String       @default("pcs")
+  remarks             String?
+  goodsReceipt        GoodsReceipt @relation(fields: [goodsReceiptId], references: [id], onDelete: Cascade)
+  stockItem           StockItem?   @relation(fields: [stockItemId], references: [id], onDelete: Restrict)
+
+  @@index([goodsReceiptId])
+  @@index([stockItemId])
+  @@map("goods_receipt_items")
+}
+
+model VendorBill {
+  id              String           @id @default(cuid())
+  companyId       String
+  vendorId        String
+  purchaseOrderId String?
+  invoiceNumber   String
+  invoiceDate     DateTime
+  dueDate         DateTime?
+  subtotal        Decimal          @db.Decimal(12, 2)
+  gstAmount       Decimal          @default(0) @db.Decimal(12, 2)
+  totalAmount     Decimal          @db.Decimal(12, 2)
+  amountPaid      Decimal          @default(0) @db.Decimal(12, 2)
+  status          String           @default("Pending")
+  notes           String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  vendor          Vendor           @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  purchaseOrder   PurchaseOrder?   @relation(fields: [purchaseOrderId], references: [id], onDelete: Restrict)
+  items           VendorBillItem[]
+
+  @@unique([companyId, vendorId, invoiceNumber])
+  @@index([companyId, status])
+  @@index([vendorId, invoiceDate])
+  @@map("vendor_bills")
+}
+
+model VendorBillItem {
+  id           String     @id @default(cuid())
+  vendorBillId String
+  description  String
+  quantity     Int
+  unitPrice    Decimal    @db.Decimal(12, 2)
+  totalPrice   Decimal    @db.Decimal(12, 2)
+  vendorBill   VendorBill @relation(fields: [vendorBillId], references: [id], onDelete: Cascade)
+
+  @@index([vendorBillId])
+  @@map("vendor_bill_items")
+}
+
+// Add these models to your EXISTING prisma/schema.prisma.
+// Do not replace the full schema with this fragment.
+
+model Customer {
+  id        String    @id @default(cuid())
+  companyId String
+  name      String
+  state     String    @default("Kerala")
+  gstin     String?
+  email     String?
+  phone     String?
+  address   String?
+  crmRef    String?
+  createdAt DateTime  @default(now())
+  quotes    Quote[]
+  invoices  Invoice[]
+
+  @@unique([companyId, crmRef])
+  @@index([companyId, name])
+  @@map("customers")
+}
+
+model Quote {
+  id            String      @id @default(cuid())
+  companyId     String
+  number        String
+  customerId    String
+  customer      Customer    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  quoteDate     DateTime
+  validUntil    DateTime?
+  placeOfSupply String
+  status        String      @default("Draft")
+  taxable       Decimal     @db.Decimal(14, 2)
+  cgst          Decimal     @default(0) @db.Decimal(14, 2)
+  sgst          Decimal     @default(0) @db.Decimal(14, 2)
+  igst          Decimal     @default(0) @db.Decimal(14, 2)
+  total         Decimal     @db.Decimal(14, 2)
+  notes         String?
+  createdById   String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  lines         QuoteLine[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@map("quotes")
+}
+
+model QuoteLine {
+  id          String  @id @default(cuid())
+  quoteId     String
+  quote       Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  description String
+  sac         String  @default("999293")
+  quantity    Decimal @db.Decimal(12, 3)
+  unitPrice   Decimal @db.Decimal(14, 2)
+  ratePercent Decimal @db.Decimal(5, 2)
+  taxable     Decimal @db.Decimal(14, 2)
+
+  @@index([quoteId])
+  @@map("quote_lines")
+}
+
+model Invoice {
+  id            String           @id @default(cuid())
+  companyId     String
+  number        String
+  customerId    String
+  customer      Customer         @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  quoteId       String?
+  invoiceDate   DateTime
+  dueDate       DateTime
+  placeOfSupply String
+  status        String           @default("Draft")
+  taxable       Decimal          @db.Decimal(14, 2)
+  cgst          Decimal          @default(0) @db.Decimal(14, 2)
+  sgst          Decimal          @default(0) @db.Decimal(14, 2)
+  igst          Decimal          @default(0) @db.Decimal(14, 2)
+  total         Decimal          @db.Decimal(14, 2)
+  notes         String?
+  cancelledAt   DateTime?
+  cancelReason  String?
+  createdById   String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  lines         InvoiceLine[]
+  payments      InvoicePayment[]
+  creditNotes   CreditNote[]
+
+  @@unique([companyId, number])
+  @@index([companyId, status])
+  @@index([customerId])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id          String  @id @default(cuid())
+  invoiceId   String
+  invoice     Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  description String
+  sac         String  @default("999293")
+  quantity    Decimal @db.Decimal(12, 3)
+  unitPrice   Decimal @db.Decimal(14, 2)
+  ratePercent Decimal @db.Decimal(5, 2)
+  taxable     Decimal @db.Decimal(14, 2)
+
+  @@index([invoiceId])
+  @@map("invoice_lines")
+}
+
+model InvoicePayment {
+  id            String   @id @default(cuid())
+  companyId     String
+  invoiceId     String
+  invoice       Invoice  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  receiptNumber String
+  paidOn        DateTime
+  amount        Decimal  @db.Decimal(14, 2)
+  tdsHeld       Decimal  @default(0) @db.Decimal(14, 2)
+  mode          String   @default("Bank transfer")
+  reference     String?
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  @@unique([companyId, receiptNumber])
+  @@index([companyId, invoiceId])
+  @@map("invoice_payments")
+}
+
+model CreditNote {
+  id          String           @id @default(cuid())
+  companyId   String
+  number      String
+  invoiceId   String
+  invoice     Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  noteDate    DateTime
+  reason      String
+  taxable     Decimal          @db.Decimal(14, 2)
+  cgst        Decimal          @default(0) @db.Decimal(14, 2)
+  sgst        Decimal          @default(0) @db.Decimal(14, 2)
+  igst        Decimal          @default(0) @db.Decimal(14, 2)
+  total       Decimal          @db.Decimal(14, 2)
+  lateWarning Boolean          @default(false)
+  status      String           @default("Draft")
+  createdById String?
+  createdAt   DateTime         @default(now())
+  lines       CreditNoteLine[]
+
+  @@unique([companyId, number])
+  @@index([invoiceId])
+  @@index([companyId, status])
+  @@map("credit_notes")
+}
+
+model CreditNoteLine {
+  id           String     @id @default(cuid())
+  creditNoteId String
+  creditNote   CreditNote @relation(fields: [creditNoteId], references: [id], onDelete: Cascade)
+  description  String
+  sac          String     @default("999293")
+  quantity     Decimal    @db.Decimal(12, 3)
+  unitPrice    Decimal    @db.Decimal(14, 2)
+  ratePercent  Decimal    @db.Decimal(5, 2)
+  taxable      Decimal    @db.Decimal(14, 2)
+
+  @@index([creditNoteId])
+  @@map("credit_note_lines")
+}
+
+/// Company-scoped HR records for the HR Management modules.
+/// Module values: employees, attendance, recruitment, onboarding, training,
+/// assets, reviews, exits, letters.
+model HrRecord {
+  id               String         @id @default(cuid())
+  module           String
+  title            String
+  status           String         @default("Active")
+  department       String?
+  startDate        DateTime?      @db.Date
+  endDate          DateTime?      @db.Date
+  details          Json?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  companyId        String
+  company          Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  employeeMemberId String?
+  employee         CompanyMember? @relation("HrRecord_employee", fields: [employeeMemberId], references: [id], onDelete: SetNull)
+  employeeId       String?
+  employeeRecord   Employee?      @relation("HrRecord_employeeRecord", fields: [employeeId], references: [id], onDelete: SetNull)
+  createdById      String
+  createdBy        CompanyMember  @relation("HrRecord_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([companyId, module, createdAt])
+  @@index([companyId, employeeMemberId, module])
+  @@index([companyId, employeeId, module])
+  @@index([createdById])
+  @@map("hr_records")
+}
+
+// Dedicated HR tables. User identity and tenant membership remain in User/CompanyMember.
+model EmployeeProfile {
+  id               String         @id @default(cuid())
+  companyId        String
+  memberId         String         @unique
+  employeeCode     String
+  phone            String?
+  designation      String
+  reportsToId      String?
+  joiningDate      DateTime       @db.Date
+  employmentStatus String         @default("Active")
+  employmentType   String         @default("Full-time")
+  workLocation     String?
+  emergencyContact String?
+  address          String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  company          Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  member           CompanyMember  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  reportsTo        CompanyMember? @relation("EmployeeProfile_manager", fields: [reportsToId], references: [id], onDelete: SetNull)
+
+  @@unique([companyId, employeeCode])
+  @@index([companyId, employmentStatus])
+  @@map("hr_employee_profiles")
+}
+
+model AttendanceRecord {
+  id             String        @id @default(cuid())
+  companyId      String
+  memberId       String
+  attendanceDate DateTime      @db.Date
+  checkIn        DateTime?
+  checkOut       DateTime?
+  status         String        @default("Present")
+  workHours      Decimal?      @db.Decimal(5, 2)
+  note           String?
+  source         String        @default("Manual")
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  company        Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  member         CompanyMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, attendanceDate])
+  @@index([companyId, attendanceDate])
+  @@map("hr_attendance_records")
+}
+
+model JobOpening {
+  id             String         @id @default(cuid())
+  companyId      String
+  title          String
+  departmentId   String?
+  employmentType String         @default("Full-time")
+  location       String?
+  description    String?
+  openings       Int            @default(1)
+  status         String         @default("Open")
+  postedAt       DateTime       @default(now())
+  closingDate    DateTime?      @db.Date
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  company        Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  candidates     JobCandidate[]
+
+  @@index([companyId, status])
+  @@map("hr_job_openings")
+}
+
+model JobCandidate {
+  id            String         @id @default(cuid())
+  companyId     String
+  openingId     String?
+  name          String
+  email         String
+  phone         String?
+  resumeUrl     String?
+  source        String?
+  stage         String         @default("Applied")
+  rating        Int?
+  notes         String?
+  interviewDate DateTime?
+  createdById   String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  opening       JobOpening?    @relation(fields: [openingId], references: [id], onDelete: SetNull)
+  createdBy     CompanyMember? @relation("JobCandidate_createdBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([companyId, stage])
+  @@index([openingId])
+  @@map("hr_job_candidates")
+}
+
+model OnboardingPlan {
+  id        String           @id @default(cuid())
+  companyId String
+  memberId  String
+  title     String           @default("New employee onboarding")
+  startDate DateTime?        @db.Date
+  dueDate   DateTime?        @db.Date
+  status    String           @default("In Progress")
+  notes     String?
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  company   Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  member    CompanyMember    @relation("OnboardingPlan_member", fields: [memberId], references: [id], onDelete: Cascade)
+  tasks     OnboardingTask[]
+
+  @@index([companyId, status])
+  @@map("hr_onboarding_plans")
+}
+
+model OnboardingTask {
+  id          String         @id @default(cuid())
+  planId      String
+  title       String
+  description String?
+  ownerName   String?
+  dueDate     DateTime?      @db.Date
+  status      String         @default("Pending")
+  completedAt DateTime?
+  sortOrder   Int            @default(0)
+  plan        OnboardingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@index([planId, sortOrder])
+  @@map("hr_onboarding_tasks")
+}
+
+model TrainingCourse {
+  id            String               @id @default(cuid())
+  companyId     String
+  title         String
+  provider      String?
+  category      String?
+  description   String?
+  startDate     DateTime?            @db.Date
+  endDate       DateTime?            @db.Date
+  durationHours Decimal?             @db.Decimal(6, 2)
+  status        String               @default("Planned")
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+  company       Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  enrollments   TrainingEnrollment[]
+
+  @@index([companyId, status])
+  @@map("hr_training_courses")
+}
+
+model TrainingEnrollment {
+  id          String         @id @default(cuid())
+  courseId    String
+  memberId    String
+  status      String         @default("Enrolled")
+  score       Decimal?       @db.Decimal(5, 2)
+  completedAt DateTime?
+  notes       String?
+  course      TrainingCourse @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  member      CompanyMember  @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, memberId])
+  @@index([memberId, status])
+  @@map("hr_training_enrollments")
+}
+
+model HrAsset {
+  id            String            @id @default(cuid())
+  companyId     String
+  assetCode     String
+  name          String
+  category      String?
+  serialNumber  String?
+  purchaseDate  DateTime?         @db.Date
+  purchaseValue Decimal?          @db.Decimal(12, 2)
+  condition     String            @default("Good")
+  status        String            @default("Available")
+  notes         String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  company       Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  assignments   AssetAssignment[]
+
+  @@unique([companyId, assetCode])
+  @@index([companyId, status])
+  @@map("hr_assets")
+}
+
+model AssetAssignment {
+  id                String         @id @default(cuid())
+  assetId           String
+  memberId          String
+  assignedById      String?
+  assignedAt        DateTime       @default(now())
+  returnedAt        DateTime?
+  conditionOnIssue  String?
+  conditionOnReturn String?
+  notes             String?
+  asset             HrAsset        @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  member            CompanyMember  @relation("AssetAssignment_member", fields: [memberId], references: [id], onDelete: Cascade)
+  assignedBy        CompanyMember? @relation("AssetAssignment_createdBy", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  @@index([memberId, returnedAt])
+  @@map("hr_asset_assignments")
+}
+
+model ReviewCycle {
+  id        String              @id @default(cuid())
+  companyId String
+  name      String
+  startDate DateTime?           @db.Date
+  endDate   DateTime?           @db.Date
+  status    String              @default("Draft")
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+  company   Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  reviews   PerformanceReview[]
+
+  @@index([companyId, status])
+  @@map("hr_review_cycles")
+}
+
+model PerformanceReview {
+  id           String         @id @default(cuid())
+  cycleId      String
+  memberId     String
+  reviewerId   String?
+  rating       Decimal?       @db.Decimal(4, 2)
+  strengths    String?
+  improvements String?
+  goals        String?
+  feedback     String?
+  status       String         @default("Draft")
+  submittedAt  DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  cycle        ReviewCycle    @relation(fields: [cycleId], references: [id], onDelete: Cascade)
+  member       CompanyMember  @relation("PerformanceReview_member", fields: [memberId], references: [id], onDelete: Cascade)
+  reviewer     CompanyMember? @relation("PerformanceReview_reviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@unique([cycleId, memberId])
+  @@index([memberId, status])
+  @@map("hr_performance_reviews")
+}
+
+model HrLetter {
+  id              String         @id @default(cuid())
+  companyId       String
+  memberId        String?
+  letterType      String
+  referenceNumber String?
+  subject         String
+  body            String         @db.Text
+  issuedDate      DateTime       @db.Date
+  status          String         @default("Draft")
+  createdById     String
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  company         Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  member          CompanyMember? @relation("HrLetter_recipient", fields: [memberId], references: [id], onDelete: SetNull)
+  createdBy       CompanyMember  @relation("HrLetter_createdBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([companyId, issuedDate])
+  @@index([memberId])
+  @@map("hr_letters")
+}
+
+// Add these relation fields to existing models:
+// User: employeeRecord Employee?
+// Company: employees Employee[]
+
+enum PayrollRunStatus {
+  DRAFT
+  VALIDATED
+  FINALISED
+  PARTIALLY_PAID
+  PAID
+}
+
+enum PayrollLineStatus {
+  PENDING
+  PAID
+}
+
+model SalaryStructure {
+  id          String   @id @default(cuid())
+  companyId   String
+  employeeId  String
+  effectiveFrom DateTime @db.Date
+  effectiveTo DateTime? @db.Date
+  basic       Decimal  @db.Decimal(12,2)
+  hra         Decimal  @default(0) @db.Decimal(12,2)
+  special     Decimal  @default(0) @db.Decimal(12,2)
+  bonus       Decimal  @default(0) @db.Decimal(12,2)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  company     Company  @relation(fields:[companyId], references:[id], onDelete:Cascade)
+  employee    Employee @relation(fields:[employeeId], references:[id], onDelete:Cascade)
+  @@index([companyId, employeeId, effectiveFrom])
+  @@map("payroll_salary_structures")
+}
+
+model PayrollSetting {
+  id          String   @id @default(cuid())
+  companyId   String
+  name        String
+  enabled     Boolean  @default(false)
+  rate        Decimal  @default(0) @db.Decimal(7,4)
+  fixedAmount Decimal  @default(0) @db.Decimal(12,2)
+  basis       String   @default("GROSS")
+  effectiveFrom DateTime? @db.Date
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  company     Company @relation(fields:[companyId], references:[id], onDelete:Cascade)
+  @@unique([companyId,name])
+  @@map("payroll_settings")
+}
+
+model PayrollRun {
+  id          String @id @default(cuid())
+  companyId   String
+  period      String
+  periodStart DateTime @db.Date
+  periodEnd   DateTime @db.Date
+  status      PayrollRunStatus @default(DRAFT)
+  currency    String @default("INR")
+  employeeCount Int @default(0)
+  grossTotal  Decimal @default(0) @db.Decimal(14,2)
+  deductionTotal Decimal @default(0) @db.Decimal(14,2)
+  netTotal    Decimal @default(0) @db.Decimal(14,2)
+  createdById String
+  finalisedAt DateTime?
+  paidAt      DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  company     Company @relation(fields:[companyId], references:[id], onDelete:Cascade)
+  lines       PayrollLine[]
+  @@unique([companyId,period])
+  @@index([companyId,status])
+  @@map("payroll_runs")
+}
+
+model PayrollLine {
+  id          String @id @default(cuid())
+  runId       String
+  employeeId  String
+  employeeName String
+  employeeCode String
+  basic       Decimal @db.Decimal(12,2)
+  hra         Decimal @db.Decimal(12,2)
+  special     Decimal @db.Decimal(12,2)
+  bonus       Decimal @db.Decimal(12,2)
+  lopDays     Decimal @default(0) @db.Decimal(5,2)
+  lopAmount   Decimal @default(0) @db.Decimal(12,2)
+  gross       Decimal @db.Decimal(12,2)
+  deductions  Json
+  deductionTotal Decimal @db.Decimal(12,2)
+  net         Decimal @db.Decimal(12,2)
+  status      PayrollLineStatus @default(PENDING)
+  paidAt      DateTime?
+  createdAt   DateTime @default(now())
+  run         PayrollRun @relation(fields:[runId], references:[id], onDelete:Cascade)
+  employee    Employee @relation(fields:[employeeId], references:[id], onDelete:Restrict)
+  @@unique([runId,employeeId])
+  @@index([employeeId])
+  @@map("payroll_lines")
+}
+
+model Employee {
+  id           String   @id @default(cuid())
+  companyId    String
+  userId       String?  @unique
+  employeeCode String
+  name         String
+  email        String
+  phone        String?
+  department   String
+  designation  String
+  reportsTo    String?
+  managerId    String?
+  joiningDate  DateTime @db.Date
+  status       String   @default("Active")
+  bankAccount  String?
+  ifsc         String?
+  pan          String?
+  uan          String?
+  esiNumber    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  company       Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user          User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  manager       Employee?  @relation("EmployeeManager", fields: [managerId], references: [id], onDelete: SetNull)
+  directReports Employee[] @relation("EmployeeManager")
+  hrRecords     HrRecord[] @relation("HrRecord_employeeRecord")
+  salaryStructures SalaryStructure[]
+  payrollLines PayrollLine[]
+
+  @@unique([companyId, employeeCode])
+  @@unique([companyId, email])
+  @@index([companyId, status])
+  @@index([managerId])
+  @@map("hr_employees")
 }

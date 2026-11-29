@@ -1,5 +1,13 @@
-import {PrismaClient} from "@prisma/client";
+import { PrismaClient } from "@prisma/client";
 
-// One shared Prisma client for the whole app (avoids opening a new connection on every hot reload).
-const g=globalThis as unknown as {__orbitPrisma?:PrismaClient};
-export const prisma:PrismaClient=g.__orbitPrisma??(g.__orbitPrisma=new PrismaClient());
+// Shared Prisma Client instance for the Orbit application.
+const globalForPrisma = globalThis as unknown as {
+  __orbitPrisma?: PrismaClient;
+};
+
+export const prisma: PrismaClient =
+  globalForPrisma.__orbitPrisma ?? new PrismaClient();
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.__orbitPrisma = prisma;
+}

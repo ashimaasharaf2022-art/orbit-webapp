@@ -3,7 +3,18 @@ import {prisma} from "./db";
 export type Role="owner"|"admin"|"hr"|"employee";
 export type Ctx={userId:string;memberId:string;companyId:string;role:Role;name:string;isSuperadmin:boolean;mustChange:boolean};
 export const ROLES:readonly Role[]=["owner","admin","hr","employee"];
-export const normRole=(r:string):Role=>r==="manager"?"admin":(ROLES as readonly string[]).includes(r)?(r as Role):"employee";
+export const normRole = (r: string): Role => {
+  const normalized = String(r ?? "").trim().toLowerCase().replace(/\s+/g, "");
+
+  if (normalized === "superadmin" || normalized === "owner") return "owner";
+  if (normalized === "manager" || normalized === "admin") return "admin";
+
+  if ((ROLES as readonly string[]).includes(normalized)) {
+    return normalized as Role;
+  }
+
+  return "employee";
+};
 /** Admin / Manager level and above. */
 export const isAdmin=(c:Ctx)=>c.role==="owner"||c.role==="admin";
 export const isOwner=(c:Ctx)=>c.role==="owner";

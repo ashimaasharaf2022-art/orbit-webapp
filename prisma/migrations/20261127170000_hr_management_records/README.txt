@@ -1,0 +1,1 @@
+Migration creates only hr_records. No existing table is altered or deleted. Keep your existing migration_lock.toml.

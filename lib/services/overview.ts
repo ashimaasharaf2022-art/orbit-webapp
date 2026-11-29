@@ -44,9 +44,26 @@ export async function inboxItems(c:Ctx){
  for(const f of await prisma.followUp.findMany({where:{companyId:c.companyId,forMemberId:c.memberId,doneAt:null}}))items.push({id:"followup:"+f.id,text:`Follow-up for you: ${f.what} (${ymd(f.dueDate)})`,go:"follow-ups"});
  for(const l of await prisma.leaveRequest.findMany({where:{companyId:c.companyId,memberId:c.memberId,status:{in:["APPROVED","REJECTED"]},decidedAt:{gte:since14}}}))items.push({id:`leave:${l.id}:${l.status}`,text:`Your leave from ${ymd(l.fromDate)} was ${l.status.toLowerCase()}`,go:"my-leave"});
  const n=await nameMap(c);for(const r of await prisma.recognition.findMany({where:{companyId:c.companyId,toId:c.memberId,createdAt:{gte:since30}}}))items.push({id:"thanks:"+r.id,text:`${n[r.fromId]??"Someone"} thanked you for ${r.value}`,go:"recognition"});
- const read=new Set((await prisma.inboxRead.findMany({where:{memberId:c.memberId}})).map(r=>r.itemKey));return items.map(i=>({...i,read:read.has(i.id)}))}
-export async function markInboxRead(c:Ctx,i:{ids:unknown}){const ids=(Array.isArray(i.ids)?i.ids:[]).map(x=>str(x,"Item",{max:100}));
- for(const itemKey of ids)await prisma.inboxRead.upsert({where:{memberId_itemKey:{memberId:c.memberId,itemKey}},update:{},create:{memberId:c.memberId,itemKey}});return {ok:true}}
+
+ // Persistent assignment notifications are stored separately from legacy InboxRead items.
+ const assignmentNotifications=await prisma.inboxNotification.findMany({
+  where:{companyId:c.companyId,memberId:c.memberId},orderBy:{createdAt:"desc"},take:200,
+ });
+ const read=new Set((await prisma.inboxRead.findMany({where:{memberId:c.memberId}})).map(r=>r.itemKey));
+ const legacy=items.map(i=>({...i,read:read.has(i.id)}));
+ const assigned=assignmentNotifications.map(x=>({
+  id:`notification:${x.id}`,text:`${x.title}: ${x.message}`,go:x.target,read:!!x.readAt,
+ }));
+ return [...assigned,...legacy]}
+export async function markInboxRead(c:Ctx,i:{ids:unknown}){
+ const ids=(Array.isArray(i.ids)?i.ids:[]).map(x=>str(x,"Item",{max:160}));
+ const notificationIds=ids.filter(x=>x.startsWith("notification:")).map(x=>x.slice("notification:".length));
+ const legacyIds=ids.filter(x=>!x.startsWith("notification:"));
+ if(notificationIds.length)await prisma.inboxNotification.updateMany({
+  where:{id:{in:notificationIds},companyId:c.companyId,memberId:c.memberId,readAt:null},data:{readAt:new Date()},
+ });
+ for(const itemKey of legacyIds)await prisma.inboxRead.upsert({where:{memberId_itemKey:{memberId:c.memberId,itemKey}},update:{},create:{memberId:c.memberId,itemKey}});
+ return {ok:true}}
 export async function counts(c:Ctx){const inbox=await inboxItems(c);return {approvals:(await pendingApprovals(c)).filter(p=>p.fromId!==c.memberId).length,inbox:inbox.filter(x=>!x.read).length,notices:inbox.filter(x=>x.id.startsWith("notice:")&&!x.read).length}}
 
 // ---------------- calendar ----------------

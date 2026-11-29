@@ -1,25 +1,418 @@
 "use client";
-import {useState} from "react";
-import {getPeople} from "../actions/auth";
-import {addProjectMember,addTask,askUpdate,createProject,deleteProject,listProjects,moveProject,setProgress} from "../actions/work";
-import {Status,useAct,useDb} from "./useDb";
-import {Msg,inp} from "./useLS";
-const ST=["Create","Assign","Plan","Execute","Review","Approval","Handover","Complete"];
-const todayStr=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
-export default function ProjectFlowPage({role}:{role:string;company?:string;user?:string}){
- const {data:rows,loading,error,reload}=useDb(listProjects,[]);const {data:people}=useDb(getPeople,[] as {id:string;name:string}[]);
- const [sel,setSel]=useState<string|null>(null);const [msg,setMsg]=useState("");const act=useAct(reload,setMsg);
- const [np,setNp]=useState({name:"",org:"",lead:""});const [nt,setNt]=useState({t:"",assignee:"",due:todayStr()});const [nm,setNm]=useState("");
- const admin=role==="owner"||role==="admin",p=rows.find(r=>r.id===sel);
- return <div className="space-y-3"><div><h1 className="text-2xl font-semibold">Projects</h1><p className="text-sm text-slate-500">{admin?"Showing every project in this company.":"Showing only projects you lead or belong to."} 8 stages. Move: lead, manager, admin. Approval gate: admin only. Delete: type the name.</p></div><Msg m={msg}/><Status loading={loading} error={error}/>
-  {admin&&<div className="card grid gap-2 sm:grid-cols-4"><input value={np.name} onChange={e=>setNp({...np,name:e.target.value})} placeholder="Project name" className={inp}/><input value={np.org} onChange={e=>setNp({...np,org:e.target.value})} placeholder="Institution" className={inp}/><select value={np.lead} onChange={e=>setNp({...np,lead:e.target.value})} className={inp}><option value="">Project lead</option>{people.map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select>
-   <button className="btn" onClick={async()=>{if(await act(createProject({name:np.name,institutionName:np.org,leadId:np.lead}),"Project created at stage Create"))setNp({name:"",org:"",lead:""})}}>New project</button></div>}
-  <div className="grid gap-3 lg:grid-cols-[1fr_1.4fr]"><div className="space-y-2">{rows.map(x=><button key={x.id} onClick={()=>setSel(x.id)} className={`card block w-full text-left ${sel===x.id?"!border-[#1F6CB4]":""}`}><div className="flex justify-between"><span className="font-medium">{x.name}</span><span className="rounded-full bg-[#EAF3FB] px-2 text-xs text-[#225FAD]">{ST[x.stageIndex]}</span></div><div className="text-xs text-slate-500">{x.institution||"—"} · lead {x.leadName}</div><div className="mt-2 h-1.5 rounded bg-slate-200 dark:bg-slate-700"><div className="h-full rounded bg-[#1F6CB4]" style={{width:x.progress+"%"}}/></div></button>)}{!loading&&!rows.length&&<div className="card text-sm text-slate-500">No projects to show.</div>}</div>
-  {p?<div className="card space-y-3"><div className="flex items-start justify-between"><div><h2 className="text-lg font-semibold">{p.name}</h2><div className="text-xs text-slate-500">{p.institution||"—"} · lead {p.leadName} · {p.progress}% done</div></div>{admin&&<button className="btn2" onClick={async()=>{const n=prompt(`Type the project name to delete:\n${p.name}`);if(n===null)return;if(await act(deleteProject({id:p.id,confirmName:n}),"Project deleted"))setSel(null)}}>Delete</button>}</div>
-   <div className="flex flex-wrap gap-1">{ST.map((s,i)=><span key={s} className={`rounded-full px-2 py-0.5 text-xs ${i===p.stageIndex?"bg-[#1F6CB4] text-white":i<p.stageIndex?"bg-[#C9DFF3] text-[#225FAD]":"bg-slate-100 text-slate-500 dark:bg-slate-700"}`}>{s}</span>)}</div>
-   <div className="flex gap-2"><button className="btn2" disabled={!p.canManage||p.stageIndex===0} onClick={()=>act(moveProject({id:p.id,dir:"back"}),"Sent back one stage")}>Send back</button><button className="btn" disabled={p.stageIndex>=ST.length-1} onClick={()=>act(moveProject({id:p.id,dir:"next"}),"Moved to next stage")}>{ST[p.stageIndex]==="Execute"?"Submit for review":ST[p.stageIndex]==="Approval"?"Approve gate":"Next stage"}</button></div>
-   <div className="text-sm"><b>Team:</b> {[p.leadName,...p.members.map(m=>m.name)].join(", ")}{p.canManage&&<span className="ml-2 inline-flex gap-1"><select value={nm} onChange={e=>setNm(e.target.value)} className={inp}><option value="">Add member</option>{people.filter(x=>x.id!==p.leadId&&!p.members.some(m=>m.id===x.id)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select><button className="btn2" onClick={async()=>{if(nm&&await act(addProjectMember({projectId:p.id,memberId:nm})))setNm("")}}>Add</button></span>}</div>
-   <div className="space-y-2">{p.tasks.map(t=><div key={t.id} className="rounded-xl border p-2 text-sm dark:border-[#1e3238]"><div className="flex justify-between"><span>{t.title}</span><span className="text-xs text-slate-500">{t.assigneeName||"unassigned"} · {t.dueDate?`due ${t.dueDate}`:"no due date"}{t.updateRequested&&<b className="ml-1 text-[#EA6B25]">update asked</b>}</span></div>
-    <div className="flex items-center gap-2"><input type="range" min={0} max={100} step={5} value={t.progress} disabled={!t.canUpdate} onChange={e=>act(setProgress({taskId:t.id,progress:Number(e.target.value)}))} className="flex-1"/><span className="w-10 text-xs">{t.progress}%</span>{p.canManage&&!t.updateRequested&&t.progress<100&&<button className="btn2" onClick={()=>act(askUpdate({taskId:t.id}),"Update requested")}>Ask for update</button>}</div></div>)}{!p.tasks.length&&<div className="text-sm text-slate-500">No tasks yet.</div>}</div>
-   {p.canManage&&<div className="grid gap-2 sm:grid-cols-4"><input value={nt.t} onChange={e=>setNt({...nt,t:e.target.value})} placeholder="Task" className={inp}/><select value={nt.assignee} onChange={e=>setNt({...nt,assignee:e.target.value})} className={inp}><option value="">Assign to</option>{[{id:p.leadId,name:p.leadName},...p.members].map(n=><option key={n.id} value={n.id}>{n.name}</option>)}</select><input type="date" value={nt.due} onChange={e=>setNt({...nt,due:e.target.value})} className={inp}/><button className="btn2" onClick={async()=>{if(await act(addTask({projectId:p.id,title:nt.t,assigneeId:nt.assignee||undefined,dueDate:nt.due||undefined})))setNt({t:"",assignee:"",due:todayStr()})}}>Add task</button></div>}</div>
-  :<div className="card text-sm text-slate-500">Pick a project.</div>}</div></div>}
+
+import { useMemo, useRef, useState } from "react";
+import { getPeople } from "../actions/auth";
+import {
+  addProjectMember,
+  addTask,
+  deleteTask,
+  createProject,
+  deleteProject,
+  listProjects,
+  moveProject,
+  setProgress,
+  submitTaskUpdate,
+  downloadProjectDocument,
+} from "../actions/work";
+import { Status, useAct, useDb } from "./useDb";
+import { Msg, inp } from "./useLS";
+
+const STAGES = ["Create", "Assign", "Plan", "Execute", "Review", "Approval", "Handover", "Complete"] as const;
+const STAGE_INFO: Record<(typeof STAGES)[number], { purpose: string; outcome: string }> = {
+  Create: { purpose: "Define what the project is and why it is being done.", outcome: "Project name, institution and requirements are confirmed." },
+  Assign: { purpose: "Choose the project lead and build the project team.", outcome: "The people responsible for the work are assigned." },
+  Plan: { purpose: "Break the work into tasks, set deadlines and identify resources.", outcome: "The team has an agreed task plan and schedule." },
+  Execute: { purpose: "Carry out the planned work and update task progress.", outcome: "The planned deliverables are completed." },
+  Review: { purpose: "Check the work against the project requirements and fix issues.", outcome: "The work is reviewed and ready for approval." },
+  Approval: { purpose: "Submit the reviewed work for the required management approval.", outcome: "An authorised admin approves the project to proceed." },
+  Handover: { purpose: "Prepare and hand over the final deliverables and documents.", outcome: "The recipient has received the agreed deliverables." },
+  Complete: { purpose: "Confirm closure and make sure all project work is finished.", outcome: "All project tasks are complete and the project is closed." },
+};
+
+const todayStr = () => {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+
+type ProjectTask = {
+  id: string;
+  title: string;
+  stage: string;
+  assigneeId: string | null;
+  assigneeName: string;
+  dueDate: string | null;
+  progress: number;
+  updateRequested: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+};
+
+export default function ProjectFlowPage({ role }: { role: string; company?: string; user?: string }) {
+  const { data: rows, loading, error, reload } = useDb(listProjects, []);
+  const { data: people } = useDb(getPeople, [] as { id: string; name: string }[]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedStageIndex, setSelectedStageIndex] = useState(0);
+  const [message, setMessage] = useState("");
+  const act = useAct(reload, setMessage);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newProject, setNewProject] = useState({ name: "", institution: "", leadId: "" });
+  const [newTask, setNewTask] = useState({ title: "", assigneeId: "", dueDate: todayStr() });
+  const [newMemberId, setNewMemberId] = useState("");
+  const [draftProgress, setDraftProgress] = useState<Record<string, number>>({});
+  const [updateDrafts, setUpdateDrafts] = useState<Record<string, { file?: File }>>({});
+  const taskFileInputs = useRef<Record<string, HTMLInputElement | null>>({});
+
+  const normalizedRole = String(role ?? "").trim().toLowerCase().replace(/\s+/g, "");
+  const admin = ["owner", "superadmin", "admin", "manager", "admin/manager", "superadmin/owner"].includes(normalizedRole);
+  const project = rows.find((item) => item.id === selectedId);
+  const stageName = STAGES[selectedStageIndex];
+  const stageTasks = useMemo(
+    () => ((project?.tasks ?? []) as ProjectTask[]).filter((task) => String(task.stage ?? "CREATE").trim().toUpperCase() === stageName.toUpperCase()),
+    [project, stageName],
+  );
+  const doneCount = stageTasks.filter((task) => task.progress >= 100).length;
+  const stageComplete = stageTasks.length > 0 && doneCount === stageTasks.length;
+  const allTasks = (project?.tasks ?? []) as ProjectTask[];
+
+  // Completion documents are attached to task updates. Aggregate them for this stage.
+  const stageDocuments = stageTasks.flatMap((task) =>
+    (((task as any).updates ?? []) as any[]).flatMap((update) =>
+      (update.attachments ?? []).map((file: any) => ({
+        ...file,
+        taskTitle: task.title,
+        uploaderName: file.uploaderName ?? update.authorName ?? "Unknown",
+        createdAt: file.createdAt ?? update.createdAt,
+      })),
+    ),
+  );
+  const readFileBase64 = (file: File) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(new Error("Could not read the selected file."));
+    reader.readAsDataURL(file);
+  });
+  const downloadDocument = async (id: string) => {
+    const result = await downloadProjectDocument({ id });
+
+    // Server actions return { ok, data } or { ok, error }.
+    if (!result.ok) {
+      setMessage(result.error);
+      return;
+    }
+
+    const file = result.data;
+    if (!file?.dataBase64) {
+      setMessage("The downloaded file did not contain any data.");
+      return;
+    }
+
+    const binary = atob(file.dataBase64);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: file.mimeType }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = file.name;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const openProject = (id: string) => {
+    setSelectedId(id);
+    const found = rows.find((item) => item.id === id);
+    setSelectedStageIndex(Math.max(0, Math.min(7, found?.stageIndex ?? 0)));
+    setNewTask({ title: "", assigneeId: "", dueDate: todayStr() });
+  };
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#1F6CB4]">Work management</p>
+          <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Projects</h1>
+          <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
+            Follow each project through eight stages, assign tasks and track completion.
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            {admin ? "Management view: manage company projects and review task completion." : "Project view: follow project stages and update tasks assigned to you."}
+          </p>
+        </div>
+        {admin && !selectedId && (
+          <button type="button" className="btn" onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? "Close" : "+ Create project"}
+          </button>
+        )}
+      </header>
+
+      <Msg m={message} />
+      <Status loading={loading} error={error} />
+
+      {admin && showCreate && !selectedId && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <h2 className="text-lg font-semibold">Create a project</h2>
+          <p className="mt-1 text-sm text-slate-500">A new project starts at Create and receives starter tasks for all eight stages.</p>
+          <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">Project name
+              <input className={inp} value={newProject.name} placeholder="e.g. Solar Cleaning System" onChange={(e) => setNewProject({ ...newProject, name: e.target.value })} />
+            </label>
+            <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">Institution
+              <input className={inp} value={newProject.institution} placeholder="Institution or client" onChange={(e) => setNewProject({ ...newProject, institution: e.target.value })} />
+            </label>
+            <label className="space-y-1 text-xs font-medium text-slate-600 dark:text-slate-300">Project lead
+              <select className={inp} value={newProject.leadId} onChange={(e) => setNewProject({ ...newProject, leadId: e.target.value })}>
+                <option value="">Select project lead</option>
+                {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="mt-4 flex justify-end">
+            <button type="button" className="btn" disabled={!newProject.name.trim() || !newProject.leadId}
+              onClick={async () => {
+                const ok = await act(createProject({ name: newProject.name, institutionName: newProject.institution, leadId: newProject.leadId }), "Project created with eight stage task lists.");
+                if (ok) { setNewProject({ name: "", institution: "", leadId: "" }); setShowCreate(false); }
+              }}>Create project</button>
+          </div>
+        </section>
+      )}
+
+      {!selectedId && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{admin ? "All company projects" : "Projects assigned to me"}</h2>
+            <span className="text-sm text-slate-500">{rows.length} {rows.length === 1 ? "project" : "projects"}</span>
+          </div>
+          {rows.length === 0 && !loading ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
+              <h3 className="font-semibold">No projects found</h3>
+              <p className="mt-1 text-sm text-slate-500">{admin ? "Create a project to start tracking work." : "You will see projects here when you are assigned as lead or added as a team member."}</p>
+            </div>
+          ) : (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {rows.map((item) => (
+                <button key={item.id} type="button" onClick={() => openProject(item.id)} className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#1F6CB4] hover:shadow-md dark:border-slate-700 dark:bg-slate-900">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0"><h3 className="truncate font-semibold text-slate-900 dark:text-white">{item.name}</h3><p className="mt-1 truncate text-sm text-slate-500">{item.institution || "No institution"}</p></div>
+                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">{STAGES[item.stageIndex] ?? "Create"}</span>
+                  </div>
+                  <p className="mt-3 text-xs text-slate-500">Project lead: {item.leadName}</p>
+                  <div className="mt-4 flex justify-between text-xs text-slate-500"><span>Overall task progress</span><strong className="text-slate-800 dark:text-slate-200">{item.progress}%</strong></div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><div className="h-full rounded-full bg-[#1F6CB4] transition-all" style={{ width: `${Math.max(0, Math.min(100, item.progress))}%` }} /></div>
+                  <div className="mt-3 flex justify-between border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-slate-700"><span>{item.completedTasks ?? 0} of {item.totalTasks ?? item.tasks.length} tasks complete</span><span className="font-semibold text-[#1F6CB4]">Open project →</span></div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {project && (
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <div>
+              <button type="button" onClick={() => setSelectedId(null)} className="mb-3 text-sm font-semibold text-[#1F6CB4] hover:underline">← Back to projects</button>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white">{project.name}</h2>
+              <p className="mt-1 text-sm text-slate-500">{project.institution || "No institution"} · Lead: {project.leadName}</p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="rounded-full bg-blue-50 px-3 py-1.5 text-sm font-semibold text-blue-700 dark:bg-blue-950 dark:text-blue-300">Current: {STAGES[project.stageIndex] ?? "Create"}</span>
+              {admin && <button type="button" className="btn2" onClick={async () => { const typed = prompt(`Type the project name to delete:\n${project.name}`); if (typed !== null && await act(deleteProject({ id: project.id, confirmName: typed }), "Project deleted")) setSelectedId(null); }}>Delete</button>}
+            </div>
+          </div>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+            <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="text-lg font-semibold">Project workflow</h3><p className="mt-1 text-sm text-slate-500">Select a stage to see its purpose, required tasks and completion status.</p></div><span className="text-sm font-semibold text-slate-600 dark:text-slate-300">Stage {project.stageIndex + 1} of 8</span></div>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+              {STAGES.map((stage, index) => {
+                const current = index === project.stageIndex;
+                const selected = index === selectedStageIndex;
+                const completed = index < project.stageIndex;
+                const locked = index > project.stageIndex;
+                return <button key={stage} type="button" disabled={locked} onClick={() => setSelectedStageIndex(index)} className={`rounded-xl border px-2 py-3 text-center transition disabled:cursor-not-allowed disabled:opacity-40 ${current ? "border-[#1F6CB4] bg-[#1F6CB4] text-white" : completed ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300" : "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"} ${selected ? "ring-2 ring-[#1F6CB4] ring-offset-2 dark:ring-offset-slate-900" : ""}`}>
+                  <span className="block text-[10px] uppercase tracking-wide opacity-75">Step {index + 1}{completed ? " · Done" : current ? " · Current" : ""}</span><span className="mt-1 block text-xs font-bold">{stage}</span>
+                </button>;
+              })}
+            </div>
+            <div className="mt-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{stageName}</h4><span className="text-xs text-slate-500">{doneCount}/{stageTasks.length} tasks completed</span></div>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{STAGE_INFO[stageName].purpose}</p>
+              <p className="mt-2 text-xs text-slate-500"><strong>Expected outcome:</strong> {STAGE_INFO[stageName].outcome}</p>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700"><div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${stageTasks.length ? (doneCount / stageTasks.length) * 100 : 0}%` }} /></div>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Tasks for {stageName}</h4>{admin ? <span className="text-xs text-slate-500">Admin/Manager can add tasks</span> : <span className="text-xs text-slate-500">Task updates are submitted by the assigned employee</span>}</div>
+              {stageTasks.length ? stageTasks.map((task) => (
+                <article key={task.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+                  <div className="flex flex-wrap items-start justify-between gap-2"><div><h5 className="font-medium text-slate-900 dark:text-white">{task.title}</h5><p className="mt-1 text-xs text-slate-500">Assigned to: {task.assigneeName || "Not assigned"} · {task.dueDate ? `Due ${task.dueDate}` : "No deadline"}</p></div><div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${task.progress >= 100 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"}`}>{task.progress >= 100 ? "Completed" : `${task.progress}% complete`}</span>{task.canDelete && <button type="button" className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950" onClick={async () => { if (!window.confirm(`Delete the task "${task.title}"? This cannot be undone.`)) return; await act(deleteTask({ taskId: task.id }), "Task deleted"); }}>Delete task</button>}</div></div>
+                  <div className="mt-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Task progress</p>
+                        {task.canUpdate && task.progress < 100 && (
+                          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Update your progress. A completion document is required at 100%.</p>
+                        )}
+                      </div>
+                      <span className={`rounded-full px-3 py-1 text-sm font-bold ${task.progress >= 100 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"}`}>
+                        {task.progress >= 100 ? "Completed · 100%" : `${draftProgress[task.id] ?? task.progress}%`}
+                      </span>
+                    </div>
+
+                    {task.canUpdate && (
+                      <>
+{task.progress < 100 && (
+                        <div className="mt-3 flex items-center gap-3">
+                          <input
+                            aria-label={`Progress for ${task.title}`}
+                            type="range"
+                            min={0}
+                            max={100}
+                            step={5}
+                            value={draftProgress[task.id] ?? task.progress}
+                            onChange={(e) => setDraftProgress((current) => ({ ...current, [task.id]: Number(e.target.value) }))}
+                            className="min-w-0 flex-1 accent-[#1F6CB4]"
+                          />
+                          <span className="w-12 text-right text-sm font-semibold">{draftProgress[task.id] ?? task.progress}%</span>
+                        </div>)}
+
+                        {(draftProgress[task.id] ?? task.progress) < 100 ? (
+                          <div className="mt-3 flex justify-end">
+                            <button
+                              type="button"
+                              className="rounded-lg bg-[#1F6CB4] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#185894] disabled:cursor-not-allowed disabled:opacity-50"
+                              disabled={(draftProgress[task.id] ?? task.progress) === task.progress}
+                              onClick={async () => {
+                                const value = draftProgress[task.id];
+                                if (value !== undefined && value < 100 && await act(setProgress({ taskId: task.id, progress: value }), "Task progress updated")) {
+                                  setDraftProgress((current) => { const next = { ...current }; delete next[task.id]; return next; });
+                                }
+                              }}
+                            >Save progress</button>
+                          </div>
+                        ) : (
+                          <div className="mt-4 rounded-xl border border-emerald-200 bg-white p-4 dark:border-emerald-900 dark:bg-slate-900">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-slate-900 dark:text-white">{task.progress >= 100 ? "Upload another completion document" : "Upload completion document"} <span className="text-red-500">*</span></p>
+                                <p className="mt-1 text-xs text-slate-500">PDF, Word, Excel or image · Maximum 8 MB</p>
+                                <p className="mt-2 truncate text-xs text-slate-600 dark:text-slate-300">{updateDrafts[task.id]?.file?.name ?? "No file selected"}</p>
+                              </div>
+                              <input
+                                ref={(node) => { taskFileInputs.current[task.id] = node; }}
+                                type="file"
+                                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg,.webp"
+                                className="sr-only"
+                                onChange={(e) => setUpdateDrafts((old) => ({ ...old, [task.id]: { file: e.target.files?.[0] } }))}
+                              />
+                              <button
+                                type="button"
+                                className="rounded-lg border border-[#1F6CB4] px-4 py-2 text-sm font-semibold text-[#1F6CB4] transition hover:bg-blue-50 dark:hover:bg-blue-950"
+                                onClick={() => taskFileInputs.current[task.id]?.click()}
+                              >{updateDrafts[task.id]?.file ? "Change file" : "Choose file"}</button>
+                            </div>
+                            {updateDrafts[task.id]?.file && (
+                              <button
+                                type="button"
+                                className="mt-2 text-xs font-semibold text-red-600 hover:underline"
+                                onClick={() => {
+                                  setUpdateDrafts((old) => ({ ...old, [task.id]: { file: undefined } }));
+                                  if (taskFileInputs.current[task.id]) taskFileInputs.current[task.id]!.value = "";
+                                }}
+                              >Remove selected file</button>
+                            )}
+                            <div className="mt-4 flex justify-end">
+                              <button
+                                type="button"
+                                className="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                disabled={!updateDrafts[task.id]?.file}
+                                onClick={async () => {
+                                  const file = updateDrafts[task.id]?.file;
+                                  if (!file) return;
+                                  if (file.size > 8 * 1024 * 1024) { setMessage("Files must be 8 MB or smaller."); return; }
+                                  const dataBase64 = await readFileBase64(file);
+                                  if (await act(submitTaskUpdate({
+                                    taskId: task.id,
+                                    report: "Task completed",
+                                    issues: "",
+                                    progress: 100,
+                                    fileName: file.name,
+                                    mimeType: file.type,
+                                    dataBase64,
+                                  }), "Task completed and document uploaded")) {
+                                    setUpdateDrafts((old) => { const next = { ...old }; delete next[task.id]; return next; });
+                                    if (taskFileInputs.current[task.id]) taskFileInputs.current[task.id]!.value = "";
+                                    setDraftProgress((old) => { const next = { ...old }; delete next[task.id]; return next; });
+                                  }
+                                }}
+                              >{task.progress >= 100 ? "Upload another document" : "Upload document & complete task"}</button>
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {!!(task as any).updates?.length && <div className="mt-3 space-y-2"><h6 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Update history</h6>{(task as any).updates.map((u: any) => <div key={u.id} className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"><p className="font-medium">{u.authorName} · {new Date(u.createdAt).toLocaleString()} · {u.progress}%</p><p className="mt-1 whitespace-pre-wrap">{u.report}</p>{u.issues && <p className="mt-1 text-amber-700 dark:text-amber-300">Issues: {u.issues}</p>}{u.attachments?.map((f: any) => <button key={f.id} type="button" className="mr-2 mt-2 text-xs font-semibold text-blue-700 underline" onClick={() => downloadDocument(f.id)}>{f.name} · Download</button>)}</div>)}</div>}
+                </article>
+              )) : <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700">No tasks in this stage.</div>}
+            </div>
+
+            <div className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-semibold">{stageName} stage documents</h4>
+                <span className="text-xs text-slate-500">{stageDocuments.length} uploaded</span>
+              </div>
+              <div className="mt-3 space-y-2">
+                {stageDocuments.map((file: any) => (
+                  <div key={file.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-800">
+                    <span>
+                      <span className="font-medium">{file.name}</span>
+                      <span className="block text-xs text-slate-500">
+                        {file.taskTitle} · {file.uploaderName} · {file.createdAt ? new Date(file.createdAt).toLocaleDateString("en-IN") : ""}
+                      </span>
+                    </span>
+                    <button type="button" className="text-xs font-semibold text-blue-700 underline" onClick={() => downloadDocument(file.id)}>Download</button>
+                  </div>
+                ))}
+                {stageDocuments.length === 0 && <p className="text-xs text-slate-400">No documents uploaded for this stage yet.</p>}
+              </div>
+            </div>
+
+            {admin && (
+              <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50/60 p-4 dark:border-blue-900 dark:bg-blue-950/30">
+                <h4 className="font-semibold">Add a task to {stageName}</h4>
+                <div className="mt-3 grid gap-2 md:grid-cols-[1.4fr_1fr_1fr_auto]">
+                  <input className={inp} value={newTask.title} placeholder="Task description" onChange={(e) => setNewTask({ ...newTask, title: e.target.value })} />
+                  <select className={inp} value={newTask.assigneeId} onChange={(e) => setNewTask({ ...newTask, assigneeId: e.target.value })}><option value="">Assign to (optional)</option>{[{ id: project.leadId, name: project.leadName }, ...project.members].map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select>
+                  <input className={inp} type="date" value={newTask.dueDate} onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })} />
+                  <button type="button" className="btn" disabled={!newTask.title.trim()} onClick={async () => { const ok = await act(addTask({ projectId: project.id, title: newTask.title, assigneeId: newTask.assigneeId || undefined, dueDate: newTask.dueDate || undefined, stage: stageName.toUpperCase() }), "Task added to stage"); if (ok) setNewTask({ title: "", assigneeId: "", dueDate: todayStr() }); }}>+ Add task</button>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-700">
+              <button type="button" className="btn2" disabled={!project.canManage || project.stageIndex === 0} onClick={() => act(moveProject({ id: project.id, dir: "back" }), "Moved to previous stage")}>← Previous stage</button>
+              <div className="text-right"><p className="text-xs text-slate-500">{stageComplete ? "All tasks in this stage are complete." : `${stageTasks.length - doneCount} task(s) still need completion.`}</p>
+                <button type="button" className="btn mt-2" disabled={!project.canManage || project.stageIndex >= 7 || selectedStageIndex !== project.stageIndex || !stageComplete || (stageName === "Approval" && !admin)} onClick={async () => { const nextIndex = project.stageIndex + 1; const moved = await act(moveProject({ id: project.id, dir: "next" }), stageName === "Approval" ? "Approval recorded; project moved to Handover" : `Project moved to ${STAGES[nextIndex]}`); if (moved) setSelectedStageIndex(nextIndex); }}>{stageName === "Approval" ? "Approve and move to Handover →" : stageName === "Execute" ? "Submit for Review →" : "Complete stage and continue →"}</button>
+              </div>
+            </div>
+            {stageName === "Approval" && !admin && <p className="mt-2 text-xs text-amber-700">Only an Admin/Manager or Superadmin/Owner can pass the approval gate. The project lead can prepare and submit the stage.</p>}
+          </section>
+
+          <section className="grid gap-4 lg:grid-cols-2">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+              <h3 className="font-semibold">Project team</h3><p className="mt-1 text-sm text-slate-500">People who can collaborate on this project.</p>
+              <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-full bg-blue-50 px-3 py-1.5 text-sm text-blue-800 dark:bg-blue-950 dark:text-blue-200">{project.leadName} · Lead</span>{project.members.map((person: { id: string; name: string }) => <span key={person.id} className="rounded-full bg-slate-100 px-3 py-1.5 text-sm dark:bg-slate-800">{person.name}</span>)}</div>
+              {admin && <div className="mt-4 flex flex-wrap gap-2"><select className={inp + " min-w-[200px] flex-1"} value={newMemberId} onChange={(e) => setNewMemberId(e.target.value)}><option value="">Select team member</option>{people.filter((person: { id: string; name: string }) => person.id !== project.leadId && !project.members.some((member: { id: string; name: string }) => member.id === person.id)).map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select><button type="button" className="btn2" disabled={!newMemberId} onClick={async () => { if (await act(addProjectMember({ projectId: project.id, memberId: newMemberId }), "Team member added")) setNewMemberId(""); }}>Add member</button></div>}
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+              <h3 className="font-semibold">Overall progress</h3><p className="mt-1 text-sm text-slate-500">Calculated from the progress of every project task.</p>
+              <div className="mt-4 flex items-end gap-2"><span className="text-4xl font-bold text-[#1F6CB4]">{project.progress}%</span><span className="pb-1 text-sm text-slate-500">complete</span></div>
+              <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-700"><div className="h-full rounded-full bg-[#1F6CB4] transition-all" style={{ width: `${project.progress}%` }} /></div>
+              <p className="mt-3 text-sm text-slate-500">{project.completedTasks ?? allTasks.filter((task) => task.progress >= 100).length} of {project.totalTasks ?? allTasks.length} tasks completed.</p>
+            </div>
+          </section>
+        </section>
+      )}
+    </div>
+  );
+}

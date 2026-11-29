@@ -1,4 +1,5 @@
 import {prisma} from "../db";
+import {createInboxNotification} from "./notifications";
 import {bad,forbid,missing} from "../errors";
 import {Ctx,isAdmin,needAdmin,needNotEmployee,member,nameMap} from "../access";
 import {dateStr,fyOf,int,money,num,oneOf,optStr,str,timeStr,toDate,todayStr,ymd} from "../validate";
@@ -13,19 +14,46 @@ export async function listProgrammes(c:Ctx){const n=await nameMap(c);return (awa
 export async function createProgramme(c:Ctx,i:{institutionName:unknown;trainerId:unknown;weekday:unknown;startTime:unknown;academicYear?:unknown}){
  needAdmin(c);const t=await member(c,i.trainerId as string),name=str(i.institutionName,"School",{max:150}),wd=int(i.weekday,"Day",1,5),time=timeStr(i.startTime,"Time");
  const p=await prisma.$transaction(async tx=>{const inst=await tx.institution.upsert({where:{companyId_name:{companyId:c.companyId,name}},update:{},create:{companyId:c.companyId,name}});
-  return tx.programme.create({data:{companyId:c.companyId,institutionId:inst.id,trainerId:t.id,weekday:wd,startTime:time,academicYear:optStr(i.academicYear,"Year",20)??`${new Date().getUTCFullYear()}-${String(new Date().getUTCFullYear()+1).slice(2)}`}})});return {id:p.id}}
+  const programme=await tx.programme.create({data:{companyId:c.companyId,institutionId:inst.id,trainerId:t.id,weekday:wd,startTime:time,academicYear:optStr(i.academicYear,"Year",20)??`${new Date().getUTCFullYear()}-${String(new Date().getUTCFullYear()+1).slice(2)}`}});
+  await createInboxNotification(tx,{
+   companyId:c.companyId,memberId:t.id,type:"SCHOOL_PROGRAMME_ASSIGNED",
+   title:"School programme assigned",message:`You have been assigned to ${name} (${programme.academicYear}).`,
+   target:"sessions",entityId:programme.id,dedupeKey:`programme-trainer:${programme.id}:${t.id}`,
+  });
+  return programme;});return {id:p.id}}
 /** Generates weekly sessions starting next Monday. Company holidays are skipped. Existing sessions are never duplicated. */
 export async function generateSessions(c:Ctx,i:{programmeId:unknown;weeks?:unknown}){
  needAdmin(c);const p=await prisma.programme.findFirst({where:{id:str(i.programmeId,"Programme"),companyId:c.companyId}});if(!p)return missing();const weeks=int(i.weeks??4,"Weeks",1,40);
  const hol=new Set((await prisma.holiday.findMany({where:{companyId:c.companyId}})).map(h=>ymd(h.date)));const start=monday(todayStr());start.setUTCDate(start.getUTCDate()+7);
  const dates:Date[]=[];for(let w=0;w<weeks;w++){const d=new Date(start);d.setUTCDate(d.getUTCDate()+w*7+(p.weekday-1));if(!hol.has(ymd(d)))dates.push(d)}
  const have=new Set((await prisma.schoolSession.findMany({where:{programmeId:p.id}})).map(s=>ymd(s.sessionDate)));const fresh=dates.filter(d=>!have.has(ymd(d)));
- if(fresh.length)await prisma.schoolSession.createMany({data:fresh.map(d=>({companyId:c.companyId,programmeId:p.id,institutionId:p.institutionId,trainerId:p.trainerId,sessionDate:d,startTime:p.startTime}))});
- return {created:fresh.length,skippedHolidays:dates.length===weeks?0:weeks-dates.length}}
+ if(fresh.length){
+  const created=await prisma.$transaction(async tx=>{
+   const rows: Array<{ id: string; sessionDate: Date; startTime: string }> = [];
+   for(const date of fresh){
+    const session=await tx.schoolSession.create({data:{companyId:c.companyId,programmeId:p.id,institutionId:p.institutionId,trainerId:p.trainerId,sessionDate:date,startTime:p.startTime}});
+    await createInboxNotification(tx,{
+     companyId:c.companyId,memberId:p.trainerId,type:"SCHOOL_SESSION_ASSIGNED",
+     title:"School session assigned",message:`${ymd(session.sessionDate)} at ${session.startTime}`,
+     target:"sessions",entityId:session.id,dedupeKey:`school-session:${session.id}:${p.trainerId}`,
+    });
+    rows.push(session);
+   }
+   return rows;
+  });
+  return {created:created.length,skippedHolidays:dates.length===weeks?0:weeks-dates.length};
+ }
+ return {created:0,skippedHolidays:dates.length===weeks?0:weeks-dates.length}}
 export async function createSession(c:Ctx,i:{institutionName:unknown;trainerId:unknown;date:unknown;startTime:unknown}){
  needAdmin(c);const t=await member(c,i.trainerId as string),name=str(i.institutionName,"School",{max:150});
  const s=await prisma.$transaction(async tx=>{const inst=await tx.institution.upsert({where:{companyId_name:{companyId:c.companyId,name}},update:{},create:{companyId:c.companyId,name}});
-  return tx.schoolSession.create({data:{companyId:c.companyId,institutionId:inst.id,trainerId:t.id,sessionDate:toDate(dateStr(i.date,"Date")),startTime:timeStr(i.startTime,"Time")}})});return {id:s.id}}
+  const session=await tx.schoolSession.create({data:{companyId:c.companyId,institutionId:inst.id,trainerId:t.id,sessionDate:toDate(dateStr(i.date,"Date")),startTime:timeStr(i.startTime,"Time")}});
+  await createInboxNotification(tx,{
+   companyId:c.companyId,memberId:t.id,type:"SCHOOL_SESSION_ASSIGNED",
+   title:"School session assigned",message:`${dateStr(i.date,"Date")} at ${timeStr(i.startTime,"Time")} · ${name}`,
+   target:"sessions",entityId:session.id,dedupeKey:`school-session:${session.id}:${t.id}`,
+  });
+  return session;});return {id:s.id}}
 /** Everyone sees the whole list. */
 export async function listSessions(c:Ctx,i:{from?:unknown;to?:unknown}={}){
  const n=await nameMap(c);const where:any={companyId:c.companyId};if(i.from||i.to)where.sessionDate={...(i.from?{gte:toDate(dateStr(i.from,"From"))}:{}),...(i.to?{lte:toDate(dateStr(i.to,"To"))}:{})};

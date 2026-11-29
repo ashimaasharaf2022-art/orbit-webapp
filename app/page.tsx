@@ -23,6 +23,8 @@ import {
   User,
   UserRound,
   Users,
+  Package,
+  ShoppingCart,
 } from "lucide-react";
 
 import HomePage from "./components/HomePage";
@@ -59,6 +61,17 @@ import CrmDirectoryPage from "./components/CrmDirectoryPage";
 import CommissionPage from "./components/CommissionPage";
 import OperationsPage from "./components/OperationsPage";
 import WorkshopsPage from "./components/WorkshopsPage";
+import StockPage from "./components/StockPage";
+import VendorsPage from "./components/VendorsPage";
+import PurchasesPage from "./components/PurchasesPage";
+import StockRequestsPage from "./components/StockRequestsPage";
+import PurchaseApprovalsPage from "./components/PurchaseApprovalsPage";
+import GoodsReceiptsPage from "./components/GoodsReceiptsPage";
+import VendorBillsPage from "./components/VendorBillsPage";
+import HRManagementPage from "./components/HRManagementPage";
+import PayrollPage from "./components/PayrollPage";
+import "./components/orbit-modules.css";
+import { canOpenPage } from "@/lib/page-access";
 
 import {
   meAction,
@@ -158,10 +171,22 @@ const NAV: { group: string; icon: any; items: Item[] }[] = [
   },
 
   {
+    group: "Inventory",
+    icon: Package,
+    items: mk("Stock:stock:oahe|Stock requests:stock-requests:oahe"),
+  },
+
+  {
+    group: "Purchasing",
+    icon: ShoppingCart,
+    items: mk("Vendors:vendors:oahe|Purchase orders:purchases:oahe|Purchase approvals:purchase-approvals:oa|Goods receipts:goods-receipts:oa|Vendor bills:vendor-bills:oa"),
+  },
+
+  {
     group: "HR",
     icon: UserRound,
     items: mk(
-      "My leave:my-leave|Leave approvals:leave:oah"
+      "My leave:my-leave:oahe|Leave approvals:leave:oah|HR management:hr-management:oahe|Payroll:payroll:oah|My payslips:my-payslips:oahe"
     ),
   },
 
@@ -287,6 +312,7 @@ export default function Orbit() {
   const ok = (s: string) => s.includes(c);
   const okItem = (i: Item) =>
     ok(i.roles) &&
+    (i.key === "hr-management" || canOpenPage(role, i.key)) &&
     (i.key !== "companies" || me.isSuperadmin);
   const cur = ALL.find((i) => i.key === screen);
   const nPend = cnt.approvals;
@@ -348,9 +374,6 @@ export default function Orbit() {
       );
     }
 
-    if (screen === "roles") return <RolesPage />;
-
-    if (screen === "activity") return <ActivityLogPage />;
     if (!cur || !okItem(cur)) {
       return (
         <div className="card">
@@ -377,6 +400,10 @@ export default function Orbit() {
         </div>
       );
     }
+    if (screen === "roles") return <RolesPage />;
+
+    if (screen === "activity") return <ActivityLogPage />;
+
     if (screen === "home" || screen.startsWith("dash-")) {
       return (
         <HomePage
@@ -424,6 +451,9 @@ export default function Orbit() {
         />
       );
     }
+    if (screen === "hr-management") return <HRManagementPage role={role} />;
+    if (screen === "payroll") return <PayrollPage mode="runs" role={role} />;
+    if (screen === "my-payslips") return <PayrollPage mode="my" role={role} />;
     if (screen === "my-leave" || screen === "leave") {
       return (
         <LeavePage
@@ -527,6 +557,20 @@ export default function Orbit() {
         />
       );
     }
+
+    if (screen === "stock") return <StockPage role={role} />;
+
+    if (screen === "stock-requests") return <StockRequestsPage role={role} user={user} />;
+
+    if (screen === "vendors") return <VendorsPage role={role} />;
+
+    if (screen === "purchases") return <PurchasesPage role={role} />;
+
+    if (screen === "purchase-approvals") return <PurchaseApprovalsPage role={role} />;
+
+    if (screen === "goods-receipts") return <GoodsReceiptsPage role={role} />;
+
+    if (screen === "vendor-bills") return <VendorBillsPage role={role} />;
 
     if (screen === "workshops") {
       return <WorkshopsPage role={role} company={company} />;

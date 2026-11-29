@@ -11,7 +11,9 @@ export default function AuthScreen({onDone}:{onDone:()=>void}){
    if(!r.ok)setMsg(r.error);else if(r.data.status==="pending"){setMsg("Account created. A company admin must approve you before you can sign in.");setTab("login")}else{const l=await loginAction({email:f.email,password:f.password});if(!l.ok)setMsg(l.error);else onDone()}}}
   catch{setMsg("Could not reach the server.")}setBusy(false)};
  if(setup===null)return <main className="flex min-h-screen items-center justify-center bg-[#225FAD] text-white">Loading…</main>;
- const tabs=setup?[["create","First-time setup"] as const]:[["login","Sign in"] as const,["join","Join company"] as const];
+ const tabs: ReadonlyArray<readonly ["create" | "login" | "join", string]> = setup
+  ? [["create", "First-time setup"]]
+  : [["login", "Sign in"], ["join", "Join company"]];
  return <main className="flex min-h-screen items-center justify-center bg-[#225FAD] p-4"><div className="card w-full max-w-sm space-y-3">
   <h1 className="text-2xl font-semibold text-[#225FAD] dark:text-white">Orbit <span className="text-[#EA6B25]">✦</span></h1>
   <div className="flex gap-1 text-xs">{tabs.map(([k,l])=><button key={k} onClick={()=>{setTab(k);setMsg("")}} className={`flex-1 rounded-full px-2 py-1.5 ${tab===k?"bg-[#1F6CB4] text-white":"bg-slate-100 dark:bg-slate-700"}`}>{l}</button>)}</div>
