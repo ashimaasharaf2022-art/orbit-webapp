@@ -2,32 +2,36 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCtx } from "@/lib/session";
 import { audit, needNotEmployee } from "@/lib/access";
+import { apiFail, bad as badInput } from "@/lib/errors";
 
 export const dynamic = "force-dynamic";
 const ok=(data:unknown,status=200)=>NextResponse.json({ok:true,data},{status});
 const bad=(error:string,status=400)=>NextResponse.json({ok:false,error},{status});
 const s=(v:unknown)=>String(v??"").trim();
-const date=(v:unknown)=>{if(!v)return null;if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))throw new Error("Enter a valid date (YYYY-MM-DD).");const d=new Date(`${v}T00:00:00.000Z`);if(Number.isNaN(d.getTime()))throw new Error("Invalid date.");return d;};
+const date=(v:unknown)=>{if(!v)return null;if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return badInput("Enter a valid date (YYYY-MM-DD).");const d=new Date(`${v}T00:00:00.000Z`);if(Number.isNaN(d.getTime()))return badInput("Invalid date.");return d;};
 const num=(v:unknown)=>v==null||v===""?null:Number(v);
 const memberInCompany=async(companyId:string,id:string)=>{const m=await prisma.companyMember.findFirst({where:{id,companyId,status:"active"},select:{id:true}});if(!m)throw new Error("Select an active employee in this company.");return m.id;};
 
 export async function GET(req:NextRequest){try{
  const c=await getCtx(); const type=req.nextUrl.searchParams.get("type")||"all"; const from=date(req.nextUrl.searchParams.get("from")); const to=date(req.nextUrl.searchParams.get("to"));
  const companyId=c.companyId;
+ // Employees only ever receive their own HR data (the same rule as /api/hr/[module]). Before this check an
+ // employee could read every colleague's bank/PAN details, attendance, reviews, letters and recruitment data.
+ const self=c.role==="employee";const mine={memberId:c.memberId};
  const [members,employees,attendance,openings,candidates,plans,courses,assets,cycles,letters]=await Promise.all([
-  prisma.companyMember.findMany({where:{companyId,status:"active"},include:{user:{select:{name:true,email:true}},department:{select:{name:true}}},orderBy:{user:{name:"asc"}}}),
-  prisma.employee.findMany({where:{companyId},orderBy:{name:"asc"}}),
-  type==="attendance"||type==="all"?prisma.attendanceRecord.findMany({where:{companyId,...(from||to?{attendanceDate:{...(from?{gte:from}:{}),...(to?{lte:to}:{})}}:{})},include:{member:{include:{user:{select:{name:true,email:true}}}}},orderBy:{attendanceDate:"desc"},take:1000}):Promise.resolve([]),
-  type==="recruitment"||type==="all"?prisma.jobOpening.findMany({where:{companyId},include:{candidates:true},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
-  type==="recruitment"||type==="all"?prisma.jobCandidate.findMany({where:{companyId},include:{opening:{select:{title:true}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
-  type==="onboarding"||type==="all"?prisma.onboardingPlan.findMany({where:{companyId},include:{member:{include:{user:{select:{name:true,email:true}}}},tasks:{orderBy:{sortOrder:"asc"}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
-  type==="training"||type==="all"?prisma.trainingCourse.findMany({where:{companyId},include:{enrollments:{include:{member:{include:{user:{select:{name:true}}}}}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
-  type==="assets"||type==="all"?prisma.hrAsset.findMany({where:{companyId},include:{assignments:{include:{member:{include:{user:{select:{name:true}}}}},orderBy:{assignedAt:"desc"}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
-  type==="reviews"||type==="all"?prisma.reviewCycle.findMany({where:{companyId},include:{reviews:{include:{member:{include:{user:{select:{name:true}}}},reviewer:{include:{user:{select:{name:true}}}}}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
-  type==="letters"||type==="all"?prisma.hrLetter.findMany({where:{companyId},include:{member:{include:{user:{select:{name:true,email:true}}}}},orderBy:{issuedDate:"desc"}}):Promise.resolve([])
+  prisma.companyMember.findMany({where:{companyId,status:"active",...(self?{id:c.memberId}:{})},include:{user:{select:{name:true,email:true}},department:{select:{name:true}}},orderBy:{user:{name:"asc"}}}),
+  prisma.employee.findMany({where:{companyId,...(self?{userId:c.userId}:{})},orderBy:{name:"asc"}}),
+  type==="attendance"||type==="all"?prisma.attendanceRecord.findMany({where:{companyId,...(self?mine:{}),...(from||to?{attendanceDate:{...(from?{gte:from}:{}),...(to?{lte:to}:{})}}:{})},include:{member:{include:{user:{select:{name:true,email:true}}}}},orderBy:{attendanceDate:"desc"},take:1000}):Promise.resolve([]),
+  !self&&(type==="recruitment"||type==="all")?prisma.jobOpening.findMany({where:{companyId},include:{candidates:true},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
+  !self&&(type==="recruitment"||type==="all")?prisma.jobCandidate.findMany({where:{companyId},include:{opening:{select:{title:true}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
+  type==="onboarding"||type==="all"?prisma.onboardingPlan.findMany({where:{companyId,...(self?mine:{})},include:{member:{include:{user:{select:{name:true,email:true}}}},tasks:{orderBy:{sortOrder:"asc"}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
+  type==="training"||type==="all"?prisma.trainingCourse.findMany({where:{companyId,...(self?{enrollments:{some:mine}}:{})},include:{enrollments:{...(self?{where:mine}:{}),include:{member:{include:{user:{select:{name:true}}}}}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
+  type==="assets"||type==="all"?prisma.hrAsset.findMany({where:{companyId,...(self?{assignments:{some:{...mine,returnedAt:null}}}:{})},include:{assignments:{...(self?{where:mine}:{}),include:{member:{include:{user:{select:{name:true}}}}},orderBy:{assignedAt:"desc"}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
+  type==="reviews"||type==="all"?prisma.reviewCycle.findMany({where:{companyId,...(self?{reviews:{some:mine}}:{})},include:{reviews:{...(self?{where:mine}:{}),include:{member:{include:{user:{select:{name:true}}}},reviewer:{include:{user:{select:{name:true}}}}}}},orderBy:{createdAt:"desc"}}):Promise.resolve([]),
+  type==="letters"||type==="all"?prisma.hrLetter.findMany({where:{companyId,...(self?mine:{})},include:{member:{include:{user:{select:{name:true,email:true}}}}},orderBy:{issuedDate:"desc"}}):Promise.resolve([])
  ]);
  return ok({members:members.map(m=>({id:m.id,name:m.user.name,email:m.user.email,department:m.department?.name||""})),employees,attendance,openings,candidates,plans,courses,assets,cycles,letters});
- }catch(e){return bad(e instanceof Error?e.message:"Unable to load HR workflows.",401)}}
+ }catch(e){return apiFail(e,"Unable to load HR workflows.")}}
 
 export async function POST(req:NextRequest){try{
  const c=await getCtx();needNotEmployee(c,"Only HR and administrators can manage HR workflows.");const b=await req.json();const a=s(b.action);let result:any;

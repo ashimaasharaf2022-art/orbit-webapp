@@ -3,12 +3,13 @@
 import {useMemo, useState} from "react";
 import {getPeople} from "../actions/auth";
 import {
-  createProgramme, createSession, deliveryReport, generateSessions,
+  createProgramme, createSession, generateSessions,
   listProgrammes, listSessions, logSession, weekSchedule,
 } from "../actions/ops";
 import {Status, useAct, useDb} from "./useDb";
 import {Msg, inp} from "./useLS";
 import Time12Input, {formatTime12} from "./Time12Input";
+import DeliveryReportPage from "./DeliveryReportPage";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const todayStr = () => {
@@ -38,8 +39,6 @@ const sessionStarted = (date: string, time: string) => {
 };
 const statusLabel = (value: string) =>
   value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase());
-const csvCell = (value: unknown) =>
-  `"${String(value ?? "").replaceAll('"', '""')}"`;
 
 type Session = {
   id: string; date: string; time: string; school: string; trainerId: string;
@@ -47,10 +46,10 @@ type Session = {
   canLog: boolean; clash?: boolean; trainerOnLeave?: boolean;
 };
 type Programme = {
+  trainerId?: string;
   id: string; institution: string; academicYear: string; trainerName: string;
   weekday: number; startTime: string;
 };
-type ReportRow = {name: string; held: number; cancelled: number; missed: number};
 
 export default function OperationsPage({
   mode, role,
@@ -87,19 +86,8 @@ export default function OperationsPage({
       : Promise.resolve({ok: true as const, data: [] as Programme[]}),
     [] as Programme[], [mode],
   );
-  const emptyReport = {
-    year: 0, month: 0,
-    byTrainer: [] as ReportRow[], bySchool: [] as ReportRow[],
-  };
-  const report = useDb(
-    () => mode === "reports" && admin
-      ? deliveryReport()
-      : Promise.resolve({ok: true as const, data: emptyReport}),
-    emptyReport, [mode, admin],
-  );
-
   const reloadAll = async () => {
-    await Promise.all([sessions.reload(), schedule.reload(), programmes.reload(), report.reload()]);
+    await Promise.all([sessions.reload(), schedule.reload(), programmes.reload()]);
   };
   const act = useAct(reloadAll, setMsg);
 
@@ -181,21 +169,6 @@ export default function OperationsPage({
     if (!window.confirm(confirmText)) return;
     const result = await act(logSession({id: session.id, status, topic}), `Session marked ${statusLabel(status).toLowerCase()}.`);
     if (result) setTopicById(current => ({...current, [session.id]: ""}));
-  };
-
-  const downloadReport = () => {
-    const lines = [
-      ["Category", "Name", "Held", "Cancelled", "Missed"],
-      ...report.data.byTrainer.map((r: ReportRow) => ["Trainer", r.name, r.held, r.cancelled, r.missed]),
-      ...report.data.bySchool.map((r: ReportRow) => ["Institution", r.name, r.held, r.cancelled, r.missed]),
-    ];
-    const csv = lines.map(row => row.map(csvCell).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], {type: "text/csv;charset=utf-8"}));
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `delivery-report-${report.data.year || "current"}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
   };
 
   const PageHeading = ({title, description}: {title: string; description: string}) => (
@@ -324,57 +297,64 @@ export default function OperationsPage({
   }
 
   if (mode === "programmes") {
+    const trainersUsed = new Set(programmes.data.map((p: Programme) => p.trainerId)).size;
+    const schoolsUsed = new Set(programmes.data.map((p: Programme) => p.institution)).size;
+    const lbl = "block min-w-0 space-y-1.5 text-sm font-medium";
+    const ctl = `${inp} h-11 w-full min-w-0 rounded-lg`;
     return <div className="space-y-5">
-      <PageHeading title="School programmes" description="Set recurring weekly sessions for each institution, then generate upcoming sessions."/>
+      <PageHeading title="School programmes" description="Set recurring weekly classes for each institution, then generate the upcoming sessions."/>
       <Msg m={msg}/><Status loading={programmes.loading} error={programmes.error}/>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Programmes" value={programmes.data.length}/>
+        <Stat label="Institutions" value={schoolsUsed} tone="blue"/>
+        <Stat label="Trainers" value={trainersUsed} tone="green"/>
+        <Stat label="Weekdays covered" value={new Set(programmes.data.map((p: Programme) => p.weekday)).size} tone="amber"/>
+      </div>
+
       {admin && <section className="card space-y-3">
-        <div><h2 className="font-semibold">Create a recurring programme</h2><p className="text-sm text-slate-500">Choose the institution, assigned trainer, weekly day and start time.</p></div>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          <label className="space-y-1 text-sm"><span>Institution / school</span><input value={newProgramme.school} onChange={e=>setNewProgramme({...newProgramme,school:e.target.value})} placeholder="Enter institution name" className={inp}/></label>
-          <label className="space-y-1 text-sm"><span>Trainer</span><select value={newProgramme.trainer} onChange={e=>setNewProgramme({...newProgramme,trainer:e.target.value})} className={inp}><option value="">Select trainer</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-          <label className="space-y-1 text-sm"><span>Weekly day</span><select value={newProgramme.day} onChange={e=>setNewProgramme({...newProgramme,day:e.target.value})} className={inp}>{[1,2,3,4,5].map(day=><option key={day} value={day}>{DAYS[day]}</option>)}</select></label>
-          <label className="space-y-1 text-sm"><span>Start time</span><Time12Input value={newProgramme.time} onChange={time=>setNewProgramme({...newProgramme,time})}/></label>
-          <div className="flex items-end"><button type="button" disabled={creatingProgramme} onClick={addProgramme} className="btn w-full disabled:opacity-50">{creatingProgramme?"Creating...":"Create programme"}</button></div>
+        <div><h2 className="font-semibold">Create a recurring programme</h2>
+          <p className="text-sm text-slate-500">Choose the institution, the trainer responsible, the weekly day and the start time.</p></div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[1.35fr_1.1fr_0.8fr_1fr_auto] xl:items-end">
+          <label className={lbl}><span>Institution / school</span>
+            <input value={newProgramme.school} onChange={e=>setNewProgramme({...newProgramme,school:e.target.value})} placeholder="Enter institution name" className={ctl}/></label>
+          <label className={lbl}><span>Assigned trainer</span>
+            <select value={newProgramme.trainer} onChange={e=>setNewProgramme({...newProgramme,trainer:e.target.value})} className={ctl}>
+              <option value="">Select trainer</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+            </select></label>
+          <label className={lbl}><span>Weekly day</span>
+            <select value={newProgramme.day} onChange={e=>setNewProgramme({...newProgramme,day:e.target.value})} className={ctl}>{[1,2,3,4,5].map(day=><option key={day} value={day}>{DAYS[day]}</option>)}</select></label>
+          <label className={lbl}><span>Start time</span>
+            <div className="min-w-0 [&>div]:w-full [&_select]:h-11 [&_select]:min-w-0 [&_select]:flex-1 [&_select]:rounded-lg"><Time12Input value={newProgramme.time} onChange={time=>setNewProgramme({...newProgramme,time})}/></div></label>
+          <div className="flex items-end"><button type="button" disabled={creatingProgramme} onClick={addProgramme} className="btn h-11 w-full whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 xl:min-w-40">{creatingProgramme?"Creating...":"Create programme"}</button></div>
         </div>
       </section>}
+
       <section className="space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"><h2 className="font-semibold">Programmes</h2><input value={programmeSearch} onChange={e=>setProgrammeSearch(e.target.value)} placeholder="Search institution or trainer..." className={`${inp} sm:max-w-sm`}/></div>
-        <div className="grid gap-3 lg:grid-cols-2">
-          {visibleProgrammes.map((p: Programme)=><article key={p.id} className="card flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div><h3 className="font-semibold">{p.institution}</h3><p className="mt-1 text-sm text-slate-500">{p.academicYear}</p><p className="mt-2 text-sm">{p.trainerName} · Every {DAYS[p.weekday]} at {formatTime12(p.startTime)}</p></div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div><h2 className="font-semibold">Programme register</h2><p className="text-sm text-slate-500">Each programme repeats weekly. Generate sessions to put them on the schedule; company holidays are skipped.</p></div>
+          <span className="text-xs text-slate-500">{visibleProgrammes.length} of {programmes.data.length} programmes</span>
+        </div>
+        <div className="card">
+          <input value={programmeSearch} onChange={e=>setProgrammeSearch(e.target.value)} placeholder="Search institution or trainer..." className={`${inp} w-full`}/>
+        </div>
+        <div className="space-y-3">
+          {visibleProgrammes.map((p: Programme)=><article key={p.id} className="card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <h3 className="font-semibold">{p.institution}</h3>
+              <p className="mt-1 text-sm text-slate-500">Every {DAYS[p.weekday]} · {formatTime12(p.startTime)} · {p.trainerName}</p>
+              <span className="mt-2 inline-block rounded-full bg-[#EAF3FB] px-2.5 py-0.5 text-xs font-medium text-[#225FAD]">Academic year {p.academicYear}</span>
+            </div>
             {admin&&<button className="btn2 shrink-0" onClick={async()=>{const result=await act(generateSessions({programmeId:p.id,weeks:4}));if(result)setMsg(`${result.created} upcoming sessions generated. Company holidays are skipped.`);}}>Generate next 4 weeks</button>}
           </article>)}
-          {!programmes.loading&&visibleProgrammes.length===0&&<div className="card py-8 text-center text-sm text-slate-500 lg:col-span-2">No programmes found.</div>}
+          {!programmes.loading&&visibleProgrammes.length===0&&<div className="card py-8 text-center"><div className="font-medium">No programmes found</div><p className="mt-1 text-sm text-slate-500">{programmes.data.length?"Try changing the search.":"Create the first recurring programme above."}</p></div>}
         </div>
       </section>
     </div>;
   }
 
   if (!admin) {
-    return <div className="space-y-3"><PageHeading title="Delivery reports" description="Review session delivery totals by trainer and institution."/><div className="card text-sm text-slate-600">Delivery reports are available to Owners and Admins only.</div></div>;
+    return <div className="space-y-3"><PageHeading title="Delivery reports" description="Session delivery records by trainer and institution."/><div className="card text-sm text-slate-600">Delivery reports are available to Owners and Admins only.</div></div>;
   }
 
-  return <div className="space-y-5">
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <PageHeading title="Delivery reports" description="Monthly delivery performance, grouped by trainer and institution."/>
-      <button className="btn2" disabled={report.loading} onClick={downloadReport}>Download CSV</button>
-    </div>
-    <Msg m={msg}/><Status loading={report.loading} error={report.error}/>
-    <div className="grid gap-3 sm:grid-cols-3">
-      <Stat label="Trainers with activity" value={report.data.byTrainer.length}/>
-      <Stat label="Institutions with activity" value={report.data.bySchool.length}/>
-      <Stat label="Sessions held" value={report.data.byTrainer.reduce((sum: number, r: ReportRow)=>sum+r.held,0)} tone="green"/>
-    </div>
-    {([
-      ["By trainer", report.data.byTrainer],
-      ["By institution", report.data.bySchool],
-    ] as const).map(([title, rows])=><section key={title} className="card !p-0">
-      <div className="border-b p-4 dark:border-slate-700"><h2 className="font-semibold">{title}</h2></div>
-      <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm">
-        <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500 dark:bg-slate-900/50"><tr><th className="p-3">Name</th><th className="p-3">Held</th><th className="p-3">Cancelled</th><th className="p-3">Missed</th></tr></thead>
-        <tbody>{rows.map((row: ReportRow)=><tr key={row.name} className="border-t dark:border-slate-700"><td className="p-3 font-medium">{row.name}</td><td className="p-3 text-emerald-700">{row.held}</td><td className="p-3">{row.cancelled}</td><td className="p-3">{row.missed}</td></tr>)}
-          {rows.length===0&&<tr><td colSpan={4} className="p-6 text-center text-slate-500">No delivery records for this period.</td></tr>}</tbody>
-      </table></div>
-    </section>)}
-  </div>;
+  return <DeliveryReportPage/>;
 }

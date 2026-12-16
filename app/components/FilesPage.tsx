@@ -4,6 +4,7 @@ import {getPeople} from "../actions/auth";
 import {createFolder,downloadFile,listFiles,listFolders,uploadFile} from "../actions/teamwork";
 import {Status,fileToBase64,useAct,useDb} from "./useDb";
 import {Msg,inp} from "./useLS";
+import {FilePicker,PeoplePicker} from "./ui";
 
 export default function FilesPage({role}:{role:string;company?:string;user?:string}){
  const admin=role==="owner"||role==="admin";
@@ -16,14 +17,20 @@ export default function FilesPage({role}:{role:string;company?:string;user?:stri
  const act=useAct(async()=>{await fo.reload();await files.reload()},setMsg);
  const [nn,setNn]=useState("");
  const [who,setWho]=useState<string[]>([]);
+ const [access,setAccess]=useState<"all"|"some">("all");
  const upload=async(f?:File)=>{if(!f||!sel)return;if(f.size>10*1024*1024){setMsg("Files are limited to 10 MB.");return}await act(uploadFile({folderId:sel,name:f.name,mimeType:f.type,dataBase64:await fileToBase64(f)}),"Uploaded.")};
  const download=async(id:string)=>{const r=await downloadFile({id});if(!r.ok){setMsg(r.error);return}const a=document.createElement("a");a.href=`data:${r.data.mimeType};base64,${r.data.dataBase64}`;a.download=r.data.name;a.click()};
  return <div className="space-y-3">
-  <div><h1 className="text-2xl font-semibold">Files</h1><p className="text-sm text-slate-500">Shared folders for all staff or chosen people. {admin?"As admin you can open every folder. ":""}10 MB per file, 2 GB in all.</p></div>
+  <div><h1 className="text-2xl font-semibold">Files</h1><p className="text-sm text-slate-500">Share folders with all staff or with selected people. {admin?"As admin you can open every folder. ":""}10 MB per file, 2 GB in total.</p></div>
   <Msg m={msg}/><Status loading={fo.loading} error={fo.error}/>
-  <div className="card space-y-2">
-   <div className="flex flex-wrap gap-2"><input value={nn} onChange={e=>setNn(e.target.value)} placeholder="New folder" className={inp}/><button className="btn" disabled={!nn.trim()} onClick={async()=>{if(await act(createFolder({name:nn,memberIds:who}),"Folder created")){setNn("");setWho([])}}}>Create folder</button></div>
-   <div className="flex flex-wrap gap-2 text-xs"><span className="text-slate-500">Limit to (empty = all staff):</span>{people.map(p=><label key={p.id} className="flex items-center gap-1"><input type="checkbox" checked={who.includes(p.id)} onChange={()=>setWho(who.includes(p.id)?who.filter(x=>x!==p.id):[...who,p.id])}/>{p.name}</label>)}</div>
+  <div className="card space-y-3">
+   <h2 className="font-semibold">New folder</h2>
+   <div className="grid gap-3 lg:grid-cols-[1fr_auto]">
+    <input value={nn} onChange={e=>setNn(e.target.value)} placeholder="Folder name" aria-label="Folder name" className={inp}/>
+    <div role="radiogroup" aria-label="Who can open this folder" className="flex overflow-hidden rounded-xl border border-[#D8E5F1] text-sm dark:border-[#1e3238]">{([["all","All staff"],["some","Selected people"]] as const).map(([k,l])=><button key={k} type="button" role="radio" aria-checked={access===k} onClick={()=>setAccess(k)} className={`px-4 py-2 ${access===k?"bg-[#1F6CB4] text-white":"bg-white dark:bg-[#132126]"}`}>{l}</button>)}</div>
+   </div>
+   {access==="some"&&<PeoplePicker people={people} value={who} onChange={setWho} label="People who can open it" placeholder="Search staff by name…"/>}
+   <div className="flex justify-end"><button className="btn" disabled={!nn.trim()||(access==="some"&&!who.length)} onClick={async()=>{if(await act(createFolder({name:nn,memberIds:access==="some"?who:[]}),"Folder created")){setNn("");setWho([]);setAccess("all")}}}>Create folder</button></div>
   </div>
   <div className="grid gap-3 md:grid-cols-[260px_1fr]">
    <div className="card min-h-36 space-y-1">
@@ -35,7 +42,7 @@ export default function FilesPage({role}:{role:string;company?:string;user?:stri
     </div>}
    </div>
    <div className="card min-h-36 space-y-2">
-    {sel?<><div className="flex flex-wrap gap-2"><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search files" className={`${inp} flex-1`}/><label className="inline-flex cursor-pointer items-center rounded-full bg-[#1F6CB4] px-4 py-2 text-sm font-medium text-white hover:bg-[#225FAD]">Choose file<input type="file" className="hidden" onChange={e=>{upload(e.target.files?.[0]);e.currentTarget.value="";}}/></label></div>
+    {sel?<><div className="flex flex-wrap gap-2"><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search files" className={`${inp} flex-1`}/><FilePicker label="Upload file" fileName="Max 10 MB" onPick={f=>upload(f[0])}/></div>
      {files.data.filter(x=>x.name.toLowerCase().includes(q.toLowerCase())).map(x=><div key={x.id} className="flex items-center justify-between border-t py-1 text-sm dark:border-[#1e3238]"><button className="text-left text-[#1F6CB4] underline" onClick={()=>download(x.id)}>{x.name}</button><span className="text-xs text-slate-500">{x.kb} KB · {x.by}</span></div>)}
      {!files.loading&&!files.data.length&&<div className="flex min-h-20 items-center justify-center text-sm text-slate-500">This folder is empty. Choose a file to upload.</div>}
     </>:<div className="flex min-h-28 flex-col items-center justify-center text-center">

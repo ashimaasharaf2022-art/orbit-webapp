@@ -3,25 +3,8 @@ import { prisma } from "@/lib/db";
 import { getCtx } from "@/lib/session";
 import { needAdmin } from "@/lib/access";
 
-export async function GET() {
-  try {
-    const ctx = await getCtx();
-    const rows = await prisma.stockItem.findMany({ where: { companyId: ctx.companyId }, orderBy: { name: "asc" } });
-    return NextResponse.json(rows.map(x => ({ ...x, low: x.quantity <= x.reorderLevel })));
-  } catch { return NextResponse.json({ message: "Please sign in again." }, { status: 401 }); }
-}
-
-export async function POST(request: NextRequest) {
-  try {
-    const ctx = await getCtx(); needAdmin(ctx, "Only an admin can change stock."); const b = await request.json();
-    const sku = String(b.sku ?? "").trim(), name = String(b.name ?? "").trim();
-    const quantity = Number(b.openingQuantity ?? b.quantity ?? 0), reorderLevel = Number(b.reorderLevel ?? 0);
-    if (!sku || !name || !Number.isInteger(quantity) || quantity < 0 || !Number.isInteger(reorderLevel) || reorderLevel < 0) return NextResponse.json({ message: "Enter a SKU, name and valid non-negative quantities." }, { status: 400 });
-    const item = await prisma.$transaction(async tx => {
-      const created = await tx.stockItem.create({ data: { companyId: ctx.companyId, sku, name, category: b.category ? String(b.category) : null, unit: String(b.unit ?? "pcs"), location: b.location ? String(b.location) : null, storageType: String(b.storageType ?? "box"), reorderLevel, quantity } });
-      if (quantity > 0) await tx.stockMovement.create({ data: { companyId: ctx.companyId, stockItemId: created.id, type: "OPENING", quantity, balanceAfter: quantity, note: "Opening stock", createdById: ctx.memberId } });
-      return created;
-    });
-    return NextResponse.json(item, { status: 201 });
-  } catch (e: unknown) { const code = typeof e === "object" && e && "code" in e ? String(e.code) : ""; return NextResponse.json({ message: code === "P2002" ? "SKU already exists in this company." : "Could not create stock item." }, { status: code === "P2002" ? 409 : 400 }); }
+export async function POST(r: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try { const c = await getCtx(); needAdmin(c); const { id } = await params; const b = await r.json(); const change = Number(b.change), note = String(b.note ?? "").trim(); if (!Number.isInteger(change) || change === 0) return NextResponse.json({ message: "Enter a non-zero whole-number adjustment." }, { status: 400 });
+    const movement = await prisma.$transaction(async tx => { const item = await tx.stockItem.findFirst({ where: { id, companyId: c.companyId, active: true } }); if (!item) throw new Error("NOT_FOUND"); const balance = item.quantity + change; if (balance < 0) throw new Error("INSUFFICIENT"); await tx.stockItem.update({ where: { id }, data: { quantity: balance } }); return tx.stockMovement.create({ data: { companyId: c.companyId, stockItemId: id, type: "ADJUSTMENT", quantity: change, balanceAfter: balance, note: note || null, createdById: c.memberId } }); }); return NextResponse.json(movement, { status: 201 });
+  } catch (e) { const msg = e instanceof Error ? e.message : ""; return NextResponse.json({ message: msg === "NOT_FOUND" ? "Stock item not found." : msg === "INSUFFICIENT" ? "Adjustment would make stock negative." : "Could not adjust stock." }, { status: msg === "NOT_FOUND" ? 404 : msg === "INSUFFICIENT" ? 409 : 400 }); }
 }

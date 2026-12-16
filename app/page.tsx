@@ -24,7 +24,6 @@ import {
   UserRound,
   Users,
   Package,
-  ShoppingCart,
 } from "lucide-react";
 
 import HomePage from "./components/HomePage";
@@ -46,6 +45,8 @@ import UsersPage from "./components/UsersPage";
 import CompaniesPage from "./components/CompaniesPage";
 import LeadsPage from "./components/LeadsPage";
 import FollowUpsPage from "./components/FollowUpsPage";
+import ActivitiesPage from "./components/ActivitiesPage";
+import CrmReportsPage from "./components/CrmReportsPage";
 import HelpdeskPage from "./components/HelpdeskPage";
 import MessagesPage from "./components/MessagesPage";
 import InboxPage from "./components/InboxPage";
@@ -62,12 +63,7 @@ import CommissionPage from "./components/CommissionPage";
 import OperationsPage from "./components/OperationsPage";
 import WorkshopsPage from "./components/WorkshopsPage";
 import StockPage from "./components/StockPage";
-import VendorsPage from "./components/VendorsPage";
-import PurchasesPage from "./components/PurchasesPage";
 import StockRequestsPage from "./components/StockRequestsPage";
-import PurchaseApprovalsPage from "./components/PurchaseApprovalsPage";
-import GoodsReceiptsPage from "./components/GoodsReceiptsPage";
-import VendorBillsPage from "./components/VendorBillsPage";
 import HRManagementPage from "./components/HRManagementPage";
 import PayrollPage from "./components/PayrollPage";
 import "./components/orbit-modules.css";
@@ -158,7 +154,7 @@ const NAV: { group: string; icon: any; items: Item[] }[] = [
     group: "CRM",
     icon: Handshake,
     items: mk(
-      "Leads:leads|Deals:deals|Institutions:institutions|Contacts:contacts|Follow-ups:follow-ups|Sales commission:commission:oa"
+      "Leads:leads|Deals:deals|Institutions:institutions|Contacts:contacts|Activities:crm-activities|Follow-ups:follow-ups|CRM reports:crm-reports|Sales commission:commission:oa"
     ),
   },
 
@@ -176,11 +172,7 @@ const NAV: { group: string; icon: any; items: Item[] }[] = [
     items: mk("Stock:stock:oahe|Stock requests:stock-requests:oahe"),
   },
 
-  {
-    group: "Purchasing",
-    icon: ShoppingCart,
-    items: mk("Vendors:vendors:oahe|Purchase orders:purchases:oahe|Purchase approvals:purchase-approvals:oa|Goods receipts:goods-receipts:oa|Vendor bills:vendor-bills:oa"),
-  },
+
 
   {
     group: "HR",
@@ -474,6 +466,10 @@ export default function Orbit() {
 
     if (screen === "follow-ups") return <FollowUpsPage />;
 
+    if (screen === "crm-activities") return <ActivitiesPage />;
+
+    if (screen === "crm-reports") return <CrmReportsPage role={role} />;
+
     if (screen === "institutions" || screen === "contacts") {
       return (
         <CrmDirectoryPage
@@ -562,15 +558,11 @@ export default function Orbit() {
 
     if (screen === "stock-requests") return <StockRequestsPage role={role} user={user} />;
 
-    if (screen === "vendors") return <VendorsPage role={role} />;
 
-    if (screen === "purchases") return <PurchasesPage role={role} />;
 
-    if (screen === "purchase-approvals") return <PurchaseApprovalsPage role={role} />;
 
-    if (screen === "goods-receipts") return <GoodsReceiptsPage role={role} />;
 
-    if (screen === "vendor-bills") return <VendorBillsPage role={role} />;
+
 
     if (screen === "workshops") {
       return <WorkshopsPage role={role} company={company} />;

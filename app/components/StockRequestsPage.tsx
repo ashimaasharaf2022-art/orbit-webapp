@@ -43,9 +43,11 @@ export default function StockRequestsPage({ role, user }: { role: Role; user: st
         fetch("/api/stock-requests", { cache: "no-store" }),
         fetch("/api/stock-items", { cache: "no-store" }),
       ]);
-      const d1 = await r1.json(); const d2 = await r2.json();
-      if (!r1.ok) throw new Error(d1.message || "Could not load stock requests.");
-      if (!r2.ok) throw new Error(d2.message || "Could not load stock items.");
+      // Read as text first: an empty or HTML error body must not crash the page.
+      const parse = async (r: Response) => { const t = await r.text(); try { return t ? JSON.parse(t) : null; } catch { return null; } };
+      const d1 = await parse(r1); const d2 = await parse(r2);
+      if (!r1.ok) throw new Error(d1?.message || d1?.error || `Could not load stock requests (server error ${r1.status}). Check the server terminal.`);
+      if (!r2.ok) throw new Error(d2?.message || d2?.error || `Could not load stock items (server error ${r2.status}). Check the server terminal.`);
       setRows(Array.isArray(d1) ? d1 : []);
       setItems(Array.isArray(d2) ? d2.filter((x: StockItem) => x.active !== false) : []);
     } catch (e) { setError(e instanceof Error ? e.message : "Could not load data."); }

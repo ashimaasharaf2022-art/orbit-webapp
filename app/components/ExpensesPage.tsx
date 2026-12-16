@@ -10,6 +10,7 @@ import {
 } from "../actions/work";
 import { Status, useAct, useDb } from "./useDb";
 import { Msg, inp } from "./useLS";
+import { downloadSheet, sheetDate } from "./exportSheet";
 
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
 
@@ -66,19 +67,10 @@ export default function ExpensesPage({
   const fileInput = useRef<HTMLInputElement>(null);
 
   const downloadCsv = (row: E) => {
-    const escapeCsv = (value: unknown) =>
-      `"${String(value ?? "").replaceAll('"', '""')}"`;
-    const headers = ["Name", "Category", "Amount", "Approved", "Status", "Description", "Receipt", "Date"];
-    const values = [row.name, row.category, row.amount, row.approvedAmount ?? "", row.status, row.note, row.receiptName, row.date ?? ""];
-    const csv = [headers, values].map((line) => line.map(escapeCsv).join(",")).join("\r\n");
-    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `expense-${row.id}.csv`;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    URL.revokeObjectURL(url);
+    downloadSheet(`expense-${row.id}`, [{ name: "Expense claim", rows: [
+      ["Name", "Category", "Amount (₹)", "Approved (₹)", "Status", "Description", "Receipt", "Date"],
+      [row.name, row.category, Number(row.amount), row.approvedAmount == null ? "" : Number(row.approvedAmount), row.status, row.note, row.receiptName, sheetDate(row.date ?? "")],
+    ] }]);
   };
 
   const chooseFile = (file?: File) => {
@@ -256,7 +248,7 @@ export default function ExpensesPage({
                       onClick={() => downloadCsv(row)}
                       className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
-                      ↓ Download this claim (CSV)
+                      ↓ Download this claim (Excel)
                     </button>
                     {row.status === "PENDING" && !ownClaim && (
                       <>

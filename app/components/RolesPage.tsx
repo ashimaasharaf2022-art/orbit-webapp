@@ -1,14 +1,12 @@
 "use client";
 const ROWS:[string,string,string,string,string][]=[
 ["Dashboards","Owner, Admin, HR and My","Admin, HR and My","HR and My","My"],
-["Money picture (profit, cash, ageing)","Full","Through billing and payables pages","None","None"],
 ["Employee records, onboarding, training","Whole company","Whole company","Whole company","Own record"],
 ["Leave and attendance decisions","All, not own","All, not own","All, not own","Request only"],
 ["Employee documents","All","All","ID, PAN, education, resume","Own only"],
 ["Departments, leave policies, holidays, assets","Manage","Manage","Manage","View"],
 ["Recruitment","Manage","Manage","Manage","Assigned interviews"],
 ["Offers, salary structures, payroll","Manage","Manage","Own payslips","Own payslips"],
-["Billing (quotes, invoices, credit notes)","Yes","Yes","No","No"],
 ["Payables and stock changes","Yes","Yes","No","No"],
 ["Approvals inbox","All, not own","All, not own","Leave only","None"],
 ["Notices and policies","Post","Post","Post","Read and acknowledge"],

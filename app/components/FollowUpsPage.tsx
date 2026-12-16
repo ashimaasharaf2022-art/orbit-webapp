@@ -1,19 +1,54 @@
 "use client";
-import { useMemo, useState } from "react";
-import { getPeople } from "../actions/auth";
-import { createFollowUp, listFollowUps, tickFollowUp } from "../actions/crm";
-import { Status, useAct, useDb } from "./useDb";
-import { Msg, inp } from "./useLS";
-const todayStr=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+import {useState} from "react";
+import {Plus} from "lucide-react";
+import {getPeople} from "../actions/auth";
+import {createFollowUp,deleteFollowUp,listDeals,listFollowUps,rescheduleFollowUp,tickFollowUp} from "../actions/crm";
+import {Status,useAct,useDb} from "./useDb";
+import {Msg} from "./useLS";
+import {Badge,Empty,Field,Modal,ModalForm,PageHeader,StatCard,field,fmtDate,human,localToday} from "./ui";
+
 const groups=["Overdue","Today","Upcoming","Done"] as const;
+const bucketOf=(f:{done:boolean;dueDate:string},today:string)=>f.done?"Done":f.dueDate<today?"Overdue":f.dueDate===today?"Today":"Upcoming";
+const tone:Record<string,string>={Overdue:"bad",Today:"warn",Upcoming:"info",Done:"good"};
+
 export default function FollowUpsPage(){
- const {data:rows,loading,error,reload}=useDb(listFollowUps,[]);const {data:people}=useDb(getPeople,[] as {id:string;name:string}[]);const [msg,setMsg]=useState("");const act=useAct(reload,setMsg);const today=todayStr();const [form,setForm]=useState({what:"",kind:"CALL",forMemberId:"",due:today});const [filter,setFilter]=useState("ALL");const [query,setQuery]=useState("");
- const bucket=(f:typeof rows[number])=>f.done?"Done":f.dueDate<today?"Overdue":f.dueDate===today?"Today":"Upcoming";
- const visible=useMemo(()=>rows.filter(f=>(filter==="ALL"||bucket(f)===filter)&&(!query.trim()||`${f.what} ${f.forName} ${f.kind}`.toLowerCase().includes(query.trim().toLowerCase()))),[rows,filter,query,today]);
- return <main className="space-y-5"><header><h1 className="text-2xl font-semibold">Follow-ups</h1><p className="mt-1 text-sm text-slate-500">Schedule calls, visits, meetings and tasks. The assigned person—or a Manager/Admin—can mark them complete.</p></header><Msg m={msg}/><Status loading={loading} error={error}/>
-  <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">{groups.map(g=>{const count=rows.filter(f=>bucket(f)===g).length;return <button key={g} onClick={()=>setFilter(filter===g?"ALL":g)} className={`card text-left transition ${filter===g?"border-blue-500 ring-2 ring-blue-100":""}`}><div className="text-xs text-slate-500">{g}</div><div className="mt-1 text-2xl font-semibold">{count}</div></button>})}</section>
-  <section className="card space-y-3"><div><h2 className="font-semibold">Schedule a follow-up</h2><p className="text-xs text-slate-500">Choose who is responsible and when it is due.</p></div><form className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5" onSubmit={async e=>{e.preventDefault();if(await act(createFollowUp({what:form.what,kind:form.kind,forMemberId:form.forMemberId,dueDate:form.due}),"Follow-up scheduled"))setForm({...form,what:""})}}><input required maxLength={200} value={form.what} onChange={e=>setForm({...form,what:e.target.value})} placeholder="Follow-up details *" className={inp}/><select value={form.kind} onChange={e=>setForm({...form,kind:e.target.value})} className={inp}>{["CALL","VISIT","MEETING","TASK"].map(k=><option key={k} value={k}>{k[0]+k.slice(1).toLowerCase()}</option>)}</select><select required value={form.forMemberId} onChange={e=>setForm({...form,forMemberId:e.target.value})} className={inp}><option value="">Assign to * </option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><input required type="date" min="" value={form.due} onChange={e=>setForm({...form,due:e.target.value})} className={inp}/><button className="btn" type="submit" disabled={!form.forMemberId}>Schedule</button></form></section>
-  <section className="space-y-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Follow-up register <span className="text-sm font-normal text-slate-500">({visible.length})</span></h2><div className="flex flex-wrap gap-2"><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search task or assignee…" className={`${inp} min-w-52`}/><select value={filter} onChange={e=>setFilter(e.target.value)} className={inp}><option value="ALL">All follow-ups</option>{groups.map(g=><option key={g} value={g}>{g}</option>)}</select></div></div>
-   {!loading&&!visible.length?<div className="card py-10 text-center text-sm text-slate-500">No follow-ups match this view.</div>:visible.map(f=>{const group=bucket(f);return <article key={f.id} className="card flex flex-wrap items-center gap-3"><input aria-label={`Mark ${f.what} complete`} type="checkbox" checked={f.done} disabled={!f.canTick} onChange={()=>act(tickFollowUp({id:f.id,done:!f.done}),f.done?"Follow-up reopened":"Follow-up completed")}/><div className="min-w-0 flex-1"><div className={`font-medium ${f.done?"text-slate-400 line-through":""}`}>{f.what}</div><div className="mt-1 text-xs text-slate-500">{f.kind.toLowerCase()} · Assigned to {f.forName} · Due {f.dueDate}</div></div><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${group==="Overdue"?"bg-red-100 text-red-700":group==="Today"?"bg-amber-100 text-amber-700":group==="Done"?"bg-emerald-100 text-emerald-700":"bg-sky-100 text-sky-700"}`}>{group}</span>{!f.canTick&&<span className="text-xs text-slate-400">Assigned user only</span>}</article>})}
-  </section></main>;
-}
+ const {data:rows,loading,error,reload}=useDb(listFollowUps,[]);const {data:people}=useDb(getPeople,[] as {id:string;name:string;isMe?:boolean}[]);
+ const [msg,setMsg]=useState("");const act=useAct(reload,setMsg);const today=localToday();
+ const [filter,setFilter]=useState("OPEN");const [query,setQuery]=useState("");const [mine,setMine]=useState(false);const [open,setOpen]=useState(false);
+ const me=people.find(p=>p.isMe)?.id;
+ const bucket=(f:{done:boolean;dueDate:string})=>bucketOf(f,today);
+ const visible=rows.filter(f=>(filter==="ALL"||(filter==="OPEN"?!f.done:bucketOf(f,today)===filter))&&(!mine||f.forId===me)&&(!query.trim()||`${f.what} ${f.forName} ${f.kind} ${f.related}`.toLowerCase().includes(query.trim().toLowerCase())))
+  .sort((a,b)=>Number(a.done)-Number(b.done)||a.dueDate.localeCompare(b.dueDate)||["HIGH","MEDIUM","LOW"].indexOf(a.priority)-["HIGH","MEDIUM","LOW"].indexOf(b.priority));
+ return <main className="space-y-5">
+  <PageHeader title="Follow-ups" subtitle="Calls, visits, meetings and tasks with a due date. The assignee is notified in the Inbox; the assignee, a manager or an admin can complete them." actions={<button className="btn inline-flex items-center gap-1" onClick={()=>setOpen(true)}><Plus size={15}/>New follow-up</button>}/>
+  <Msg m={msg}/><Status loading={loading} error={error}/>
+  <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">{groups.map(g=><StatCard key={g} label={g} value={rows.filter(f=>bucket(f)===g).length} tone={g==="Overdue"&&rows.some(f=>bucket(f)==="Overdue")?"bad":"default"} onClick={()=>setFilter(filter===g?"OPEN":g)} active={filter===g}/>)}</section>
+  <section className="flex flex-wrap gap-2"><input aria-label="Search follow-ups" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search task, assignee, account…" className={`${field} min-w-52 flex-1 sm:w-auto`}/>
+   <select aria-label="Show" value={filter} onChange={e=>setFilter(e.target.value)} className={`${field} w-auto`}><option value="OPEN">Open follow-ups</option><option value="ALL">All follow-ups</option>{groups.map(g=><option key={g} value={g}>{g}</option>)}</select>
+   <button type="button" onClick={()=>setMine(!mine)} className={`rounded-xl border px-3 py-2 text-sm ${mine?"border-[#1F6CB4] bg-[#EAF3FB] text-[#225FAD]":"border-[#D8E5F1] bg-white dark:border-[#1e3238] dark:bg-[#132126]"}`}>{mine?"Assigned to me":"Only mine"}</button></section>
+  {!loading&&!visible.length?<Empty title="No follow-ups in this view" hint="Scheduling a follow-up on a lead also creates one here."/>:
+  <ul className="space-y-2">{visible.map(f=>{const g=bucket(f);return <li key={f.id} className="card flex flex-wrap items-center gap-3">
+   <input aria-label={`Mark ${f.what} ${f.done?"not done":"done"}`} type="checkbox" className="h-4 w-4" checked={f.done} disabled={!f.canTick} onChange={()=>act(tickFollowUp({id:f.id,done:!f.done}),f.done?"Follow-up reopened":"Follow-up completed")}/>
+   <div className="min-w-0 flex-1"><div className={`font-medium ${f.done?"text-slate-400 line-through":""}`}>{f.what}</div>
+    <div className="mt-1 text-xs text-slate-500">{human(f.kind)} · {f.forName} · Due {fmtDate(f.dueDate)}{f.related&&` · ${f.related}`}{f.byName&&f.byName!==f.forName&&` · set by ${f.byName}`}</div>{f.notes&&<div className="mt-1 text-xs text-slate-600 dark:text-slate-300">{f.notes}</div>}</div>
+   <Badge>{f.priority}</Badge><Badge tone={tone[g]}>{g}</Badge>
+   {!f.done&&(f.canTick||f.canEdit)&&<input aria-label="Reschedule" type="date" min={today} value={f.dueDate} onChange={e=>e.target.value&&act(rescheduleFollowUp({id:f.id,dueDate:e.target.value}),"Follow-up rescheduled")} className={`${field} w-auto !py-1 text-xs`}/>}
+   {f.canEdit&&<button className="btn2 !text-red-700" onClick={()=>{if(confirm(`Delete follow-up “${f.what}”?`))act(deleteFollowUp({id:f.id}),"Follow-up deleted")}}>Delete</button>}
+  </li>})}</ul>}
+  {open&&<NewFollowUp people={people} me={me} onClose={()=>setOpen(false)} save={async v=>{if(await act(createFollowUp(v),"Follow-up scheduled"))setOpen(false)}}/>}
+ </main>}
+
+function NewFollowUp({people,me,onClose,save}:{people:{id:string;name:string}[];me?:string;onClose:()=>void;save:(v:{what:string;kind:string;forMemberId:string;dueDate:string;priority:string;notes:string;dealId:string})=>Promise<void>}){
+ const {data:deals}=useDb(listDeals,[]);
+ const [v,setV]=useState({what:"",kind:"CALL",forMemberId:me??"",dueDate:localToday(),priority:"MEDIUM",notes:"",dealId:""});
+ return <Modal open title="New follow-up" onClose={onClose}><ModalForm submitLabel="Schedule" onCancel={onClose} onSubmit={()=>save(v)}>
+  <Field label="What needs to happen" required><input required maxLength={200} value={v.what} onChange={e=>setV({...v,what:e.target.value})} className={field}/></Field>
+  <div className="grid gap-3 sm:grid-cols-2">
+   <Field label="Assign to" required><select required value={v.forMemberId} onChange={e=>setV({...v,forMemberId:e.target.value})} className={field}><option value="">Choose a person</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+   <Field label="Due date" required><input type="date" required min={localToday()} value={v.dueDate} onChange={e=>setV({...v,dueDate:e.target.value})} className={field}/></Field>
+   <Field label="Type"><select value={v.kind} onChange={e=>setV({...v,kind:e.target.value})} className={field}>{["CALL","VISIT","MEETING","TASK"].map(k=><option key={k} value={k}>{human(k)}</option>)}</select></Field>
+   <Field label="Priority"><select value={v.priority} onChange={e=>setV({...v,priority:e.target.value})} className={field}>{["HIGH","MEDIUM","LOW"].map(k=><option key={k} value={k}>{human(k)}</option>)}</select></Field>
+  </div>
+  <Field label="Related deal"><select value={v.dealId} onChange={e=>setV({...v,dealId:e.target.value})} className={field}><option value="">None</option>{deals.filter(d=>!["WON","LOST"].includes(d.stage)).map(d=><option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+  <Field label="Notes"><textarea rows={2} maxLength={1000} value={v.notes} onChange={e=>setV({...v,notes:e.target.value})} className={field}/></Field>
+ </ModalForm></Modal>}

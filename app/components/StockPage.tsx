@@ -6,6 +6,7 @@ import {
   AlertTriangle, ArrowDownUp, Boxes, CheckCircle2, ClipboardList,
   Download, Eye, History, Package, Pencil, Plus, Search, X,
 } from "lucide-react";
+import { downloadSheet } from "./exportSheet";
 
 type StockItem = {
   id: string;
@@ -435,26 +436,7 @@ export default function StockPage({ role }: { role: "owner" | "admin" | "hr" | "
       stockStatus(item),
     ]);
 
-    const csv = [headers, ...rows]
-      .map((row) =>
-        row
-          .map((value) => `"${String(value).replaceAll('"', '""')}"`)
-          .join(",")
-      )
-      .join("\r\n");
-
-    const blob = new Blob([csv], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = "orbit-box-inventory.csv";
-    link.click();
-
-    URL.revokeObjectURL(url);
+    downloadSheet("orbit-box-inventory", [{ name: "Inventory", rows: [headers, ...rows] }]);
   }
 
   return (

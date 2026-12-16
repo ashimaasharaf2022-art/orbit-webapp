@@ -15,7 +15,6 @@ export function pending(role:string,company:string,_user?:string):Pend[]{
  if(role==="hr")return o;
  co("orbit-expenses").filter((x:any)=>x.status==="Pending").forEach((x:any)=>o.push({kind:"Expense claims",title:`${x.cat} ₹${x.amount}`,from:x.who,go:"team-expenses"}));
  ls("orbit-ts-s").filter((x:any)=>x.company===company&&x.status==="Submitted").forEach((x:any)=>o.push({kind:"Timesheets",title:"Weekly timesheet",from:x.who,go:"timesheets"}));
- co("orbit-po").filter((x:any)=>x.status==="Pending").forEach((x:any)=>o.push({kind:"Purchase orders",title:`${x.item} × ${x.qty}`,from:x.by,go:"orders"}));
  co("orbit-stockreq").filter((x:any)=>x.status==="Pending").forEach((x:any)=>o.push({kind:"Inventory requests",title:`${x.item} × ${x.qty}`,from:x.who,go:"stock-requests"}));
  ls("orbit-att-fix").filter((x:any)=>x.company===company&&x.status==="Pending").forEach((x:any)=>o.push({kind:"Missed punch-outs",title:`Fix for ${x.date}`,from:x.who,go:"attendance"}));
  co("orbit-projects").filter((x:any)=>x.stage===5).forEach((x:any)=>o.push({kind:"Projects",title:`${x.name}: approval gate`,from:x.lead,go:"projects"}));
