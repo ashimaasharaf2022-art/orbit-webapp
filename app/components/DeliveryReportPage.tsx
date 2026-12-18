@@ -7,6 +7,7 @@ import {Status,useDb} from "./useDb";
 import {formatTime12} from "./Time12Input";
 import {Badge,Empty,Field,PageHeader,StatCard,field,fmtDate,fmtDateTime,human,type Data} from "./ui";
 import {downloadSheet,sheetDate,sheetDateTime} from "./exportSheet";
+import {downloadPdf} from "./pdfExport";
 
 type Report=Data<typeof deliveryReport>;
 type Session=Report["sessions"][number];
@@ -32,12 +33,21 @@ export default function DeliveryReportPage(){
    {name:"By trainer",rows:sum(r.byTrainer,"Trainer","Institutions")},
    {name:"By institution",rows:sum(r.bySchool,"Institution","Trainers")},
    {name:"Summary",rows:[["Item","Value"],["Period",`${sheetDate(r.from)} to ${sheetDate(r.to)}`],["Sessions",r.totals.total],["Held",r.totals.held],["Cancelled",r.totals.cancelled],["Missed",r.totals.missed],["Not logged",r.totals.notLogged],["Upcoming",r.totals.scheduled-r.totals.notLogged],["Delivery rate %",r.totals.deliveryRate]]}])};
+ const pdf=()=>{if(!r)return;const tot=r.totals;
+  downloadPdf(`delivery-report-${r.from}-to-${r.to}`,{title:"Delivery report",subtitle:`${sheetDate(r.from)} – ${sheetDate(r.to)}`,landscape:true,blocks:[
+   {type:"kv",columns:2,rows:[["Sessions",tot.total],["Held",tot.held],["Cancelled",tot.cancelled],["Missed",tot.missed],["Not logged",tot.notLogged],["Delivery rate",`${tot.deliveryRate}%`]]},
+   {type:"heading",text:"Session log"},
+   {type:"table",columns:[{label:"Date",width:1},{label:"Time",width:0.8},{label:"Institution",width:1.6},{label:"Trainer",width:1.1},{label:"Status",width:0.9},{label:"Topic covered",width:1.6},{label:"Trainer notes",width:2}],rows:rows.map(s=>[`${sheetDate(s.date)} ${s.day}`,formatTime12(s.time),s.institution,s.trainerName,statusText(s),s.topic,s.notes])},
+   {type:"heading",text:"By trainer"},
+   {type:"table",columns:[{label:"Trainer",width:1.5},{label:"Total",align:"right"},{label:"Held",align:"right"},{label:"Cancelled",align:"right"},{label:"Missed",align:"right"},{label:"Not logged",align:"right"},{label:"Delivery %",align:"right"},{label:"Last held",width:1.1}],rows:r.byTrainer.map(x=>[x.name,x.total,x.held,x.cancelled,x.missed,x.notLogged,`${x.deliveryRate}%`,sheetDate(x.lastHeld)])},
+   {type:"heading",text:"By institution"},
+   {type:"table",columns:[{label:"Institution",width:1.5},{label:"Total",align:"right"},{label:"Held",align:"right"},{label:"Cancelled",align:"right"},{label:"Missed",align:"right"},{label:"Not logged",align:"right"},{label:"Delivery %",align:"right"},{label:"Last held",width:1.1}],rows:r.bySchool.map(x=>[x.name,x.total,x.held,x.cancelled,x.missed,x.notLogged,`${x.deliveryRate}%`,sheetDate(x.lastHeld)])}],footerNote:"Orbit · Operations"})};
  const summary=(list:Report["byTrainer"],linkLabel:string)=><section className="card overflow-x-auto !p-0"><table className="w-full min-w-[860px] text-left text-sm">
   <thead className="bg-slate-50 text-xs uppercase text-slate-500 dark:bg-[#0f1d22]"><tr>{["Name",linkLabel,"Total","Held","Cancelled","Missed","Not logged","Upcoming","Delivery rate","Last held"].map(h=><th key={h} className="whitespace-nowrap px-4 py-3">{h}</th>)}</tr></thead>
   <tbody>{list.map(x=><tr key={x.id} className="border-t align-top dark:border-[#1e3238]"><td className="px-4 py-3 font-medium">{x.name}</td><td className="px-4 py-3 text-slate-600 dark:text-slate-300">{x.linked.join(", ")}</td><td className="px-4 py-3">{x.total}</td><td className="px-4 py-3 text-emerald-700">{x.held}</td><td className="px-4 py-3">{x.cancelled}</td><td className="px-4 py-3">{x.missed}</td><td className={`px-4 py-3 ${x.notLogged?"font-medium text-red-700":""}`}>{x.notLogged}</td><td className="px-4 py-3">{x.scheduled-x.notLogged}</td><td className="px-4 py-3 font-medium">{x.deliveryRate}%</td><td className="whitespace-nowrap px-4 py-3">{x.lastHeld?fmtDate(x.lastHeld):"—"}</td></tr>)}
    {!list.length&&<tr><td colSpan={10} className="px-4 py-8 text-center text-slate-500">No sessions in this period.</td></tr>}</tbody></table></section>;
  return <main className="space-y-5">
-  <PageHeader title="Delivery reports" subtitle="Every school session in the period: when and where it ran, who taught it, what was covered and what the trainer noted." actions={<button className="btn2" disabled={!rows.length} onClick={csv}>Download Excel</button>}/>
+  <PageHeader title="Delivery reports" subtitle="Every school session in the period: when and where it ran, who taught it, what was covered and what the trainer noted." actions={<><button className="btn2" disabled={!rows.length} onClick={csv}>Excel</button><button className="btn2" disabled={!rows.length} onClick={pdf}>PDF</button></>}/>
   <section className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
    <Field label="From"><input type="date" value={f.from} max={f.to} onChange={e=>e.target.value&&setF({...f,from:e.target.value})} className={field}/></Field>
    <Field label="To"><input type="date" value={f.to} min={f.from} onChange={e=>e.target.value&&setF({...f,to:e.target.value})} className={field}/></Field>

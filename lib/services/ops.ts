@@ -122,3 +122,8 @@ export async function takeFee(c:Ctx,i:{participantId:unknown}){
  return {receiptNo:no,gstInsideFee:Math.round((fee-fee/1.18)*100)/100}} // fee is GST-inclusive at 18%
 export async function markAttendance(c:Ctx,i:{participantId:unknown}){
  const p=await part(c,i.participantId);if(p.attendedDays>=p.workshop.days)return bad("All days are already marked.");await prisma.workshopParticipant.update({where:{id:p.id},data:{attendedDays:{increment:1}}});return {ok:true}}
+/** Sets attended days directly (0 to the workshop length). Raising it follows the same rule as markAttendance; lowering it is a correction for Owner/Admin. */
+export async function setAttendance(c:Ctx,i:{participantId:unknown;days:unknown}){
+ const p=await part(c,i.participantId);const days=int(i.days,"Days attended",0,p.workshop.days);
+ if(days<p.attendedDays)needAdmin(c,"Only an admin can reduce attendance.");
+ await prisma.workshopParticipant.update({where:{id:p.id},data:{attendedDays:days}});return {ok:true}}

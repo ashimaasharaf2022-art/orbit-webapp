@@ -1,106 +1,145 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getCtx } from "@/lib/session";
-import { needAdmin } from "@/lib/access";
+import { apiErrorResponse } from "@/lib/api-error-response";
 
- type RequestItem = {
+type RequestItem = {
   stockItemId: string; sku: string; itemName: string; department: string; project: string;
   requestedQty: number; approvedQty: number; issuedQty: number; returnedQty: number;
   usedQty: number; lostQty: number; requiredDate: string | null; remarks: string;
 };
-function parseItem(value: unknown): RequestItem | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const v = value as Record<string, unknown>;
+
+const isAdmin = (role: string) => role === "owner" || role === "admin";
+const asText = (value: unknown) => typeof value === "string" ? value.trim() : "";
+
+function parseRequestItem(value: unknown): RequestItem | null {
+  const raw = Array.isArray(value) ? value[0] : value;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const v = raw as Record<string, unknown>;
   if (typeof v.stockItemId !== "string" || !v.stockItemId) return null;
-  const number = (key: string) => Number(v[key] ?? 0);
+  const num = (key: string) => Number(v[key] ?? 0);
   return {
-    stockItemId: v.stockItemId, sku: String(v.sku ?? ""), itemName: String(v.itemName ?? ""),
-    department: String(v.department ?? ""), project: String(v.project ?? ""),
-    requestedQty: number("requestedQty"), approvedQty: number("approvedQty"), issuedQty: number("issuedQty"),
-    returnedQty: number("returnedQty"), usedQty: number("usedQty"), lostQty: number("lostQty"),
-    requiredDate: v.requiredDate ? String(v.requiredDate) : null, remarks: String(v.remarks ?? ""),
+    stockItemId: v.stockItemId,
+    sku: String(v.sku ?? ""),
+    itemName: String(v.itemName ?? ""),
+    department: String(v.department ?? ""),
+    project: String(v.project ?? ""),
+    requestedQty: num("requestedQty"),
+    approvedQty: num("approvedQty"),
+    issuedQty: num("issuedQty"),
+    returnedQty: num("returnedQty"),
+    usedQty: num("usedQty"),
+    lostQty: num("lostQty"),
+    requiredDate: v.requiredDate ? String(v.requiredDate) : null,
+    remarks: String(v.remarks ?? ""),
   };
 }
 
-export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest) {
   try {
     const ctx = await getCtx();
-    const { id } = await params;
-    const body = await request.json();
-    const action = String(body.action ?? "");
-    const existing = await prisma.stockRequest.findFirst({ where: { id, companyId: ctx.companyId } });
-    if (!existing) return NextResponse.json({ message: "Stock request not found." }, { status: 404 });
-    const item = parseItem(existing.items);
-    if (!item) return NextResponse.json({ message: "This request has invalid item details." }, { status: 422 });
+    const status = asText(request.nextUrl.searchParams.get("status"));
+    const rows = await prisma.stockRequest.findMany({
+      where: {
+        companyId: ctx.companyId,
+        ...(isAdmin(ctx.role) ? {} : { requestedById: ctx.userId }),
+        ...(status ? { status } : {}),
+      },
+      orderBy: { createdAt: "desc" },
+    });
 
-    if (action === "approve" || action === "reject") {
-      needAdmin(ctx, "Only an Owner or Admin can approve or reject stock requests.");
-      if (existing.status !== "Pending Approval") return NextResponse.json({ message: "Only pending requests can be decided." }, { status: 409 });
-      const note = String(body.note ?? "").trim();
-      if (action === "reject" && !note) return NextResponse.json({ message: "A rejection reason is required." }, { status: 400 });
-      const approvedQty = action === "approve" ? Number(body.approvedQty) : 0;
-      if (action === "approve" && (!Number.isInteger(approvedQty) || approvedQty <= 0 || approvedQty > item.requestedQty)) return NextResponse.json({ message: "Enter a valid approved quantity." }, { status: 400 });
-      item.approvedQty = approvedQty;
-      item.remarks = note || item.remarks;
-      const updated = await prisma.stockRequest.update({ where: { id }, data: { status: action === "approve" ? "Approved" : "Rejected", items: item as never, decisionNote: note || null, decidedById: ctx.userId } });
-      return NextResponse.json({ ...updated, item });
-    }
+    const userIds = [...new Set(rows.map((row) => row.requestedById))];
+    const users = userIds.length
+      ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
+      : [];
+    const userNames = new Map(users.map((user) => [user.id, user.name]));
 
-    if (action === "issue") {
-      needAdmin(ctx, "Only an Owner or Admin can issue stock.");
-      if (!["Approved", "Partially Issued"].includes(existing.status)) return NextResponse.json({ message: "Only approved requests can be issued." }, { status: 409 });
-      const quantity = Number(body.quantity);
-      const remainingApproved = item.approvedQty - item.issuedQty;
-      if (!Number.isInteger(quantity) || quantity <= 0 || quantity > remainingApproved) return NextResponse.json({ message: `Enter a quantity between 1 and ${remainingApproved}.` }, { status: 400 });
-      const updated = await prisma.$transaction(async (tx) => {
-        const stock = await tx.stockItem.findFirst({ where: { id: item.stockItemId, companyId: ctx.companyId, active: true } });
-        if (!stock) throw new Error("STOCK_ITEM_NOT_FOUND");
-        const balance = stock.quantity - quantity;
-        if (balance < 0) throw new Error("INSUFFICIENT_STOCK");
-        const changed = await tx.stockItem.updateMany({ where: { id: stock.id, companyId: ctx.companyId, quantity: stock.quantity }, data: { quantity: balance } });
-        if (changed.count !== 1) throw new Error("STOCK_CONFLICT");
-        item.issuedQty += quantity;
-        const nextStatus = item.issuedQty >= item.approvedQty ? "Issued" : "Partially Issued";
-        const row = await tx.stockRequest.update({ where: { id }, data: { status: nextStatus, items: item as never } });
-        await tx.stockMovement.create({ data: { companyId: ctx.companyId, stockItemId: stock.id, type: "ISSUE", quantity: -quantity, balanceAfter: balance, reference: id, note: String(body.note ?? "Stock issued against approved request"), createdById: ctx.memberId } });
-        return row;
-      });
-      return NextResponse.json({ ...updated, item });
-    }
+    // The UI consumes a flat row, while the database retains the request item in Json.
+    const result = rows.map((row) => {
+      const item = parseRequestItem(row.items);
+      return {
+        ...row,
+        ...(item ?? {}),
+        requestedBy: userNames.get(row.requestedById) ?? "Unknown user",
+        date: row.createdAt,
+        canReconcile: Boolean(item) &&
+          ["Issued", "Partially Issued"].includes(row.status) &&
+          (row.requestedById === ctx.userId || isAdmin(ctx.role)),
+      };
+    });
 
-    if (action === "reconcile") {
-      if (existing.requestedById !== ctx.userId && ctx.role !== "owner" && ctx.role !== "admin") return NextResponse.json({ message: "You can only reconcile your own stock request." }, { status: 403 });
-      if (!["Issued", "Partially Issued"].includes(existing.status)) return NextResponse.json({ message: "Only issued requests can be reconciled." }, { status: 409 });
-      const returned = Number(body.returnedQty ?? 0), used = Number(body.usedQty ?? 0), lost = Number(body.lostQty ?? 0);
-      if (![returned, used, lost].every((n) => Number.isInteger(n) && n >= 0) || returned + used + lost <= 0 || item.returnedQty + item.usedQty + item.lostQty + returned + used + lost > item.issuedQty) return NextResponse.json({ message: "Enter valid quantities. Returned, used and lost totals cannot exceed the issued quantity." }, { status: 400 });
-      const updated = await prisma.$transaction(async (tx) => {
-        let balanceAfter: number | null = null;
-        if (returned > 0) {
-          const stock = await tx.stockItem.findFirst({ where: { id: item.stockItemId, companyId: ctx.companyId, active: true } });
-          if (!stock) throw new Error("STOCK_ITEM_NOT_FOUND");
-          balanceAfter = stock.quantity + returned;
-          await tx.stockItem.update({ where: { id: stock.id }, data: { quantity: balanceAfter } });
-          await tx.stockMovement.create({ data: { companyId: ctx.companyId, stockItemId: stock.id, type: "RETURN", quantity: returned, balanceAfter, reference: id, note: String(body.note ?? "Unused stock returned"), createdById: ctx.memberId } });
-        }
-        item.returnedQty += returned; item.usedQty += used; item.lostQty += lost;
-        const accounted = item.returnedQty + item.usedQty + item.lostQty;
-        const status = accounted === item.issuedQty ? "Completed" : "Issued";
-        return tx.stockRequest.update({ where: { id }, data: { status, items: item as never, decisionNote: body.note ? String(body.note) : undefined } });
-      });
-      return NextResponse.json({ ...updated, item });
-    }
-    return NextResponse.json({ message: "Unsupported stock request action." }, { status: 400 });
+    return NextResponse.json(result);
   } catch (error) {
-    console.error("[api/stock-requests] PATCH failed:", error);
-    const message = error instanceof Error ? error.message : "Could not update stock request.";
-    const known: Record<string, { status: number; message: string }> = {
-      STOCK_ITEM_NOT_FOUND: { status: 404, message: "The stock item was not found." },
-      INSUFFICIENT_STOCK: { status: 409, message: "There is not enough stock available to issue this quantity." },
-      STOCK_CONFLICT: { status: 409, message: "Stock changed during this operation. Refresh and try again." },
+    return apiErrorResponse(error, "[api/stock-requests] GET", "Could not load stock requests.");
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const ctx = await getCtx();
+    const body = await request.json();
+
+    // StockRequestsPage sends item fields at the request root. Also accept the
+    // wrapped shape for compatibility with any older caller.
+    const wrappedInput = body.item ?? body.items;
+    if (Array.isArray(wrappedInput) && wrappedInput.length !== 1) {
+      return NextResponse.json({ message: "Submit one stock item per request." }, { status: 400 });
+    }
+    const input = wrappedInput ?? body;
+    const parsed = parseRequestItem(input);
+    const stockItemId = asText(parsed?.stockItemId);
+    const requestedQty = Number(parsed?.requestedQty);
+    const department = asText(parsed?.department);
+    const project = asText(parsed?.project);
+
+    if (!stockItemId || !Number.isInteger(requestedQty) || requestedQty <= 0) {
+      return NextResponse.json({ message: "Select a stock item and enter a valid requested quantity." }, { status: 400 });
+    }
+    if (!department || !project) {
+      return NextResponse.json({ message: "Department and project / purpose are required." }, { status: 400 });
+    }
+
+    const stock = await prisma.stockItem.findFirst({
+      where: { id: stockItemId, companyId: ctx.companyId, active: true },
+      select: { id: true, sku: true, name: true },
+    });
+    if (!stock) return NextResponse.json({ message: "Selected stock item was not found or is inactive." }, { status: 404 });
+
+    const item: RequestItem = {
+      stockItemId: stock.id,
+      sku: stock.sku,
+      itemName: stock.name,
+      department,
+      project,
+      requestedQty,
+      approvedQty: 0,
+      issuedQty: 0,
+      returnedQty: 0,
+      usedQty: 0,
+      lostQty: 0,
+      requiredDate: asText(parsed?.requiredDate) || null,
+      remarks: asText(parsed?.remarks),
     };
-    if (known[message]) return NextResponse.json({ message: known[message].message }, { status: known[message].status });
-    if (message.includes("permission") || message.includes("Only an Owner") || message.includes("Only an admin")) return NextResponse.json({ message }, { status: 403 });
-    if (message.includes("sign in") || message.includes("password")) return NextResponse.json({ message }, { status: 401 });
-    return NextResponse.json({ message: "Could not update stock request. Check the server terminal." }, { status: 500 });
+
+    const created = await prisma.stockRequest.create({
+      data: {
+        companyId: ctx.companyId,
+        requestedById: ctx.userId,
+        status: "Pending Approval",
+        reason: asText(body.reason) || item.remarks || null,
+        items: item as never,
+      },
+    });
+
+    return NextResponse.json({
+      ...created,
+      ...item,
+      item,
+      requestedBy: ctx.name,
+      date: created.createdAt,
+      canReconcile: false,
+    }, { status: 201 });
+  } catch (error) {
+    return apiErrorResponse(error, "[api/stock-requests] POST", "Could not create stock request.");
   }
 }

@@ -51,3 +51,5 @@ export async function updatePlanActual(i:Parameters<typeof s.updatePlanActual>[1
 export async function setRecoveryPlan(i:Parameters<typeof s.setRecoveryPlan>[1]){return guard(async()=>s.setRecoveryPlan(await getCtx(),i))}
 export async function carryOver(i:Parameters<typeof s.carryOver>[1]){return guard(async()=>s.carryOver(await getCtx(),i))}
 export async function leaveBalances(){return guard(async()=>s.leaveBalances(await getCtx()))}
+export async function requestPayslip(i:Parameters<typeof s.requestPayslip>[1]){return guard(async()=>s.requestPayslip(await getCtx(),i))}
+export async function myPayslipRequests(){return guard(async()=>s.myPayslipRequests(await getCtx()))}

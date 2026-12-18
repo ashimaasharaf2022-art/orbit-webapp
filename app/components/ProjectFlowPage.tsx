@@ -49,7 +49,7 @@ type ProjectTask = {
 
 export default function ProjectFlowPage({ role }: { role: string; company?: string; user?: string }) {
   const { data: rows, loading, error, reload } = useDb(listProjects, []);
-  const { data: people } = useDb(getPeople, [] as { id: string; name: string }[]);
+  const { data: people } = useDb(getPeople, [] as { id: string; name: string; isMe?: boolean }[]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedStageIndex, setSelectedStageIndex] = useState(0);
   const [message, setMessage] = useState("");
@@ -65,11 +65,14 @@ export default function ProjectFlowPage({ role }: { role: string; company?: stri
   const normalizedRole = String(role ?? "").trim().toLowerCase().replace(/\s+/g, "");
   const admin = ["owner", "superadmin", "admin", "manager", "admin/manager", "superadmin/owner"].includes(normalizedRole);
   const project = rows.find((item) => item.id === selectedId);
+  const meId = people.find((p) => p.isMe)?.id;
+  const [mineOnly, setMineOnly] = useState(false);
   const stageName = STAGES[selectedStageIndex];
   const stageTasks = useMemo(
     () => ((project?.tasks ?? []) as ProjectTask[]).filter((task) => String(task.stage ?? "CREATE").trim().toUpperCase() === stageName.toUpperCase()),
     [project, stageName],
   );
+  const shownTasks = mineOnly && meId ? stageTasks.filter((task) => task.assigneeId === meId) : stageTasks;
   const doneCount = stageTasks.filter((task) => task.progress >= 100).length;
   const stageComplete = stageTasks.length > 0 && doneCount === stageTasks.length;
   const allTasks = (project?.tasks ?? []) as ProjectTask[];
@@ -129,13 +132,12 @@ export default function ProjectFlowPage({ role }: { role: string; company?: stri
     <div className="space-y-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#1F6CB4]">Work management</p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Projects</h1>
+          <h1 className="text-2xl font-semibold text-slate-900 dark:text-white">Projects</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
-            Follow each project through eight stages, assign tasks and track completion.
+            Every project moves through eight stages. Open a project to see the current stage and the tasks that need doing.
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            {admin ? "Management view: manage company projects and review task completion." : "Project view: follow project stages and update tasks assigned to you."}
+            {admin ? "You can create projects, add tasks and move projects forward." : "Update the tasks assigned to you. Your tasks are highlighted."}
           </p>
         </div>
         {admin && !selectedId && (
@@ -222,17 +224,22 @@ export default function ProjectFlowPage({ role }: { role: string; company?: stri
 
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
             <div className="flex flex-wrap items-end justify-between gap-2"><div><h3 className="text-lg font-semibold">Project workflow</h3><p className="mt-1 text-sm text-slate-500">Select a stage to see its purpose, required tasks and completion status.</p></div><span className="text-sm font-semibold text-slate-600 dark:text-slate-300">Stage {project.stageIndex + 1} of 8</span></div>
-            <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-8">
+            <ol className="mt-4 flex gap-1 overflow-x-auto pb-2" aria-label="Project stages">
               {STAGES.map((stage, index) => {
                 const current = index === project.stageIndex;
                 const selected = index === selectedStageIndex;
                 const completed = index < project.stageIndex;
                 const locked = index > project.stageIndex;
-                return <button key={stage} type="button" disabled={locked} onClick={() => setSelectedStageIndex(index)} className={`rounded-xl border px-2 py-3 text-center transition disabled:cursor-not-allowed disabled:opacity-40 ${current ? "border-[#1F6CB4] bg-[#1F6CB4] text-white" : completed ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-300" : "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"} ${selected ? "ring-2 ring-[#1F6CB4] ring-offset-2 dark:ring-offset-slate-900" : ""}`}>
-                  <span className="block text-[10px] uppercase tracking-wide opacity-75">Step {index + 1}{completed ? " · Done" : current ? " · Current" : ""}</span><span className="mt-1 block text-xs font-bold">{stage}</span>
-                </button>;
+                return <li key={stage} className="flex min-w-[96px] flex-1 flex-col items-center">
+                  <button type="button" disabled={locked} onClick={() => setSelectedStageIndex(index)} aria-current={current ? "step" : undefined}
+                    className={`flex w-full flex-col items-center gap-1 rounded-xl px-1 py-2 text-center transition disabled:cursor-not-allowed ${selected ? "bg-[#EAF3FB] ring-2 ring-[#1F6CB4]/30 dark:bg-[#1F6CB4]/20" : "hover:bg-slate-50 dark:hover:bg-slate-800"}`}>
+                    <span className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${completed ? "bg-emerald-500 text-white" : current ? "bg-[#1F6CB4] text-white" : "bg-slate-200 text-slate-500 dark:bg-slate-700"}`}>{completed ? "✓" : index + 1}</span>
+                    <span className={`text-xs font-semibold ${locked ? "text-slate-400" : ""}`}>{stage}</span>
+                    <span className="text-[10px] text-slate-500">{completed ? "Done" : current ? "Now" : "Locked"}</span>
+                  </button>
+                </li>;
               })}
-            </div>
+            </ol>
             <div className="mt-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">{stageName}</h4><span className="text-xs text-slate-500">{doneCount}/{stageTasks.length} tasks completed</span></div>
               <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{STAGE_INFO[stageName].purpose}</p>
@@ -241,16 +248,16 @@ export default function ProjectFlowPage({ role }: { role: string; company?: stri
             </div>
 
             <div className="mt-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Tasks for {stageName}</h4>{admin ? <span className="text-xs text-slate-500">Admin/Manager can add tasks</span> : <span className="text-xs text-slate-500">Task updates are submitted by the assigned employee</span>}</div>
-              {stageTasks.length ? stageTasks.map((task) => (
-                <article key={task.id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-                  <div className="flex flex-wrap items-start justify-between gap-2"><div><h5 className="font-medium text-slate-900 dark:text-white">{task.title}</h5><p className="mt-1 text-xs text-slate-500">Assigned to: {task.assigneeName || "Not assigned"} · {task.dueDate ? `Due ${task.dueDate}` : "No deadline"}</p></div><div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${task.progress >= 100 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"}`}>{task.progress >= 100 ? "Completed" : `${task.progress}% complete`}</span>{task.canDelete && <button type="button" className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950" onClick={async () => { if (!window.confirm(`Delete the task "${task.title}"? This cannot be undone.`)) return; await act(deleteTask({ taskId: task.id }), "Task deleted"); }}>Delete task</button>}</div></div>
+              <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="font-semibold">Tasks for {stageName}</h4><button type="button" onClick={() => setMineOnly(!mineOnly)} className={`rounded-full border px-3 py-1 text-xs font-medium ${mineOnly ? "border-[#1F6CB4] bg-[#1F6CB4] text-white" : "border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-900"}`}>{mineOnly ? "Showing only my tasks" : "Show only my tasks"}</button>{admin ? <span className="text-xs text-slate-500">Admin/Manager can add tasks</span> : <span className="text-xs text-slate-500">Task updates are submitted by the assigned employee</span>}</div>
+              {shownTasks.length ? shownTasks.map((task) => (
+                <article key={task.id} className={`rounded-xl border p-4 ${task.assigneeId && task.assigneeId === meId ? "border-[#1F6CB4] bg-[#F5F9FD] dark:bg-[#1F6CB4]/10" : "border-slate-200 dark:border-slate-700"}`}>
+                  <div className="flex flex-wrap items-start justify-between gap-2"><div><h5 className="font-medium text-slate-900 dark:text-white">{task.title}{task.assigneeId && task.assigneeId === meId && <span className="ml-2 rounded-full bg-[#1F6CB4] px-2 py-0.5 align-middle text-[10px] font-semibold text-white">Your task</span>}</h5><p className="mt-1 text-xs text-slate-500">Assigned to: {task.assigneeName || "Not assigned"} · {task.dueDate ? `Due ${task.dueDate}` : "No deadline"}</p></div><div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${task.progress >= 100 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"}`}>{task.progress >= 100 ? "Completed" : `${task.progress}% complete`}</span>{task.canDelete && <button type="button" className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950" onClick={async () => { if (!window.confirm(`Delete the task "${task.title}"? This cannot be undone.`)) return; await act(deleteTask({ taskId: task.id }), "Task deleted"); }}>Delete task</button>}</div></div>
                   <div className="mt-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-800/70">
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Task progress</p>
                         {task.canUpdate && task.progress < 100 && (
-                          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Update your progress. A completion document is required at 100%.</p>
+                          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Pick how far along this task is, then save. To finish it, choose “Done” and upload a completion document.</p>
                         )}
                       </div>
                       <span className={`rounded-full px-3 py-1 text-sm font-bold ${task.progress >= 100 ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" : "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300"}`}>
@@ -261,18 +268,14 @@ export default function ProjectFlowPage({ role }: { role: string; company?: stri
                     {task.canUpdate && (
                       <>
 {task.progress < 100 && (
-                        <div className="mt-3 flex items-center gap-3">
-                          <input
-                            aria-label={`Progress for ${task.title}`}
-                            type="range"
-                            min={0}
-                            max={100}
-                            step={5}
-                            value={draftProgress[task.id] ?? task.progress}
-                            onChange={(e) => setDraftProgress((current) => ({ ...current, [task.id]: Number(e.target.value) }))}
-                            className="min-w-0 flex-1 accent-[#1F6CB4]"
-                          />
-                          <span className="w-12 text-right text-sm font-semibold">{draftProgress[task.id] ?? task.progress}%</span>
+                        <div className="mt-3 flex flex-wrap items-center gap-2">
+                          <span className="text-sm text-slate-600 dark:text-slate-300">How far along is it?</span>
+                          {[0, 25, 50, 75, 100].map((p) => {
+                            const value = draftProgress[task.id] ?? task.progress;
+                            return <button key={p} type="button" aria-pressed={value === p}
+                              onClick={() => setDraftProgress((current) => ({ ...current, [task.id]: p }))}
+                              className={`rounded-full border px-3 py-1 text-sm font-medium transition ${value === p ? "border-[#1F6CB4] bg-[#1F6CB4] text-white" : "border-slate-300 bg-white hover:border-[#1F6CB4] dark:border-slate-600 dark:bg-slate-900"}`}>{p === 100 ? "Done (100%)" : `${p}%`}</button>;
+                          })}
                         </div>)}
 
                         {(draftProgress[task.id] ?? task.progress) < 100 ? (
@@ -353,7 +356,7 @@ export default function ProjectFlowPage({ role }: { role: string; company?: stri
                   </div>
                   {!!(task as any).updates?.length && <div className="mt-3 space-y-2"><h6 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Update history</h6>{(task as any).updates.map((u: any) => <div key={u.id} className="rounded-lg border border-slate-200 p-3 text-sm dark:border-slate-700"><p className="font-medium">{u.authorName} · {new Date(u.createdAt).toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",hour12:true})} · {u.progress}%</p><p className="mt-1 whitespace-pre-wrap">{u.report}</p>{u.issues && <p className="mt-1 text-amber-700 dark:text-amber-300">Issues: {u.issues}</p>}{u.attachments?.map((f: any) => <button key={f.id} type="button" className="mr-2 mt-2 text-xs font-semibold text-blue-700 underline" onClick={() => downloadDocument(f.id)}>{f.name} · Download</button>)}</div>)}</div>}
                 </article>
-              )) : <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700">No tasks in this stage.</div>}
+              )) : <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 dark:border-slate-700">{mineOnly && stageTasks.length ? "None of this stage’s tasks are assigned to you." : "No tasks in this stage."}</div>}
             </div>
 
             <div className="mt-4 rounded-xl border border-slate-200 p-4 dark:border-slate-700">

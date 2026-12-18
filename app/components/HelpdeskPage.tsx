@@ -1,272 +1,85 @@
 "use client";
+import {useState} from "react";
+import {Plus,Search} from "lucide-react";
+import {assignTicket,commentTicket,createTicket,listTickets,setTicketStatus} from "../actions/work";
+import {Status,useAct,useDb} from "./useDb";
+import {Msg} from "./useLS";
+import {Badge,Empty,Field,Modal,ModalForm,PageHeader,StatCard,field,fmtDateTime,type Row} from "./ui";
 
-import { useMemo, useState } from "react";
-import {
-  assignTicket,
-  commentTicket,
-  createTicket,
-  listTickets,
-  setTicketStatus,
-} from "../actions/work";
+type Ticket=Row<typeof listTickets>;
+const CATEGORIES:[string,string][]=[
+ ["Equipment","Laptop, phone, kit or tools"],["Repair","Something is broken"],["Letters","Experience, salary or NOC letter"],
+ ["Payslip query","A question about your pay"],["Accounts","Reimbursements and payments"],["Supplies","Stationery and consumables"],["Travel","Tickets, stay or travel advance"],
+];
+const STATUS:Record<string,{label:string;tone:string}>={OPEN:{label:"Waiting",tone:"warn"},IN_PROGRESS:{label:"Being handled",tone:"info"},DONE:{label:"Resolved",tone:"good"}};
 
-import { Status, useAct, useDb } from "./useDb";
-import { Msg, inp } from "./useLS";
-
-export default function HelpdeskPage({
-  role,
-}: {
-  role: string;
-  company?: string;
-  user?: string;
-}) {
-  // Keep the existing permission boundary: only owner/admin manage the company queue.
-  const admin = role === "owner" || role === "admin";
-  const { data: rows, loading, error, reload } = useDb(listTickets, []);
-  const [msg, setMsg] = useState("");
-  const act = useAct(reload, setMsg);
-  const [n, setN] = useState({ cat: "Equipment", text: "", priority: "NORMAL" });
-  const [comments, setComments] = useState<Record<string, string>>({});
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"ALL" | "OPEN" | "IN_PROGRESS" | "DONE">("ALL");
-
-  const inputStyle =
-    "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100";
-  const primaryButton =
-    "inline-flex items-center justify-center rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50";
-  const secondaryButton =
-    "inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40";
-
-  const counts = useMemo(() => ({
-    all: rows.length,
-    open: rows.filter((t: any) => t.status === "OPEN").length,
-    progress: rows.filter((t: any) => t.status === "IN_PROGRESS").length,
-    done: rows.filter((t: any) => t.status === "DONE").length,
-  }), [rows]);
-
-  const visibleRows = useMemo(() => rows.filter((t: any) => {
-    const matchesFilter = filter === "ALL" || t.status === filter;
-    const haystack = `${t.category} ${t.description} ${t.requesterName} ${t.assigneeName}`.toLowerCase();
-    return matchesFilter && haystack.includes(query.trim().toLowerCase());
-  }), [rows, filter, query]);
-
-  const dateLabel = (value?: string) => value
-    ? new Date(value).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
-    : "—";
-
-  const statusMeta: Record<string, { label: string; style: string; dot: string }> = {
-    OPEN: { label: "Open", style: "border-amber-200 bg-amber-50 text-amber-700", dot: "bg-amber-500" },
-    IN_PROGRESS: { label: "In progress", style: "border-blue-200 bg-blue-50 text-blue-700", dot: "bg-blue-500" },
-    DONE: { label: "Resolved", style: "border-emerald-200 bg-emerald-50 text-emerald-700", dot: "bg-emerald-500" },
-  };
-
-  const priorityMeta: Record<string, string> = {
-    HIGH: "border-red-200 bg-red-50 text-red-700",
-    NORMAL: "border-slate-200 bg-slate-50 text-slate-600",
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-600">People support</p>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">Helpdesk</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            {admin
-              ? "Review incoming staff requests, take ownership when needed, and keep requesters informed."
-              : "Raise a request and follow its progress until the support team resolves it."}
-          </p>
-        </div>
-        <div className="inline-flex w-fit items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
-          <span className="h-2 w-2 rounded-full bg-blue-500" />
-          Support centre
-        </div>
-      </div>
-
-      <Msg m={msg} />
-      <Status loading={loading} error={error} />
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="mb-4 flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-lg text-blue-700">＋</div>
-          <div>
-            <h2 className="font-semibold text-slate-900">Raise a support request</h2>
-            <p className="mt-1 text-xs text-slate-500">A ticket is created as Open and sent to the admin support queue.</p>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1fr_2fr_180px_auto]">
-          <label className="block text-xs font-semibold text-slate-600">
-            Category
-            <select value={n.cat} onChange={(e) => setN({ ...n, cat: e.target.value })} className={`${inputStyle} mt-1.5`}>
-              {["Equipment", "Repair", "Letters", "Payslip query", "Accounts", "Supplies", "Travel"].map((k) => <option key={k}>{k}</option>)}
-            </select>
-          </label>
-          <label className="block text-xs font-semibold text-slate-600">
-            What do you need help with?
-            <input value={n.text} onChange={(e) => setN({ ...n, text: e.target.value })} placeholder="Describe the issue clearly..." maxLength={1000} className={`${inputStyle} mt-1.5`} />
-          </label>
-          <label className="block text-xs font-semibold text-slate-600">
-            Priority
-            <select value={n.priority} onChange={(e) => setN({ ...n, priority: e.target.value })} className={`${inputStyle} mt-1.5`}>
-              <option value="NORMAL">Normal</option>
-              <option value="HIGH">High</option>
-            </select>
-          </label>
-          <div className="flex items-end">
-            <button
-              type="button"
-              disabled={!n.text.trim()}
-              className={`${primaryButton} w-full`}
-              onClick={async () => {
-                if (await act(createTicket({ category: n.cat, description: n.text.trim(), priority: n.priority }), "Your request has been submitted.")) {
-                  setN({ ...n, text: "" });
-                }
-              }}
-            >
-              Submit request
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-lg font-bold text-slate-900">{admin ? "Support queue" : "My requests"}</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              {admin ? "All staff requests in this company." : "Only requests submitted by your account are shown here."}
-            </p>
-          </div>
-          <div className="w-full sm:max-w-xs">
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search requests..." className={inputStyle} />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[
-            { key: "ALL", label: "Total tickets", value: counts.all, tone: "text-slate-900", sub: "All requests" },
-            { key: "OPEN", label: "Open", value: counts.open, tone: "text-amber-700", sub: "Awaiting action" },
-            { key: "IN_PROGRESS", label: "In progress", value: counts.progress, tone: "text-blue-700", sub: "Being handled" },
-            { key: "DONE", label: "Resolved", value: counts.done, tone: "text-emerald-700", sub: "Completed" },
-          ].map((card) => (
-            <button key={card.key} type="button" onClick={() => setFilter(card.key as typeof filter)}
-              className={`rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md ${filter === card.key ? "border-blue-400 ring-2 ring-blue-100" : "border-slate-200"}`}>
-              <p className="text-xs font-medium text-slate-500">{card.label}</p>
-              <p className={`mt-1 text-2xl font-bold ${card.tone}`}>{card.value}</p>
-              <p className="mt-1 text-[11px] text-slate-400">{card.sub}</p>
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {(["ALL", "OPEN", "IN_PROGRESS", "DONE"] as const).map((s) => (
-            <button key={s} type="button" onClick={() => setFilter(s)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${filter === s ? "bg-slate-900 text-white" : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>
-              {s === "ALL" ? "All" : statusMeta[s].label}
-            </button>
-          ))}
-          <span className="ml-auto text-xs text-slate-400">{visibleRows.length} shown</span>
-        </div>
-
-        <div className="space-y-3">
-          {visibleRows.map((t: any) => {
-            const status = statusMeta[t.status] ?? statusMeta.OPEN;
-            return (
-              <article key={t.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="p-4 sm:p-5">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">{t.category}</span>
-                        <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${priorityMeta[t.priority] ?? priorityMeta.NORMAL}`}>{t.priority === "HIGH" ? "High priority" : "Normal priority"}</span>
-                      </div>
-                      <h3 className="mt-2 break-words text-base font-semibold text-slate-900">{t.description}</h3>
-                      <p className="mt-2 text-xs text-slate-500">
-                        {admin ? `Raised by ${t.requesterName}` : "Submitted by you"}
-                        {admin && t.assigneeName ? ` · Owner: ${t.assigneeName}` : admin ? " · Unassigned" : ""}
-                        {" · "}Created {dateLabel(t.createdAt)}
-                      </p>
-                    </div>
-                    <span className={`inline-flex w-fit shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold ${status.style}`}>
-                      <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />{status.label}
-                    </span>
-                  </div>
-
-                  {t.status === "DONE" && (
-                    <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800">
-                      <p className="font-semibold">This request has been marked as resolved.</p>
-                      <p className="mt-0.5 text-xs text-emerald-700">Review the activity below for the latest update from the support team.</p>
-                    </div>
-                  )}
-
-                  {t.comments?.length > 0 && (
-                    <div className="mt-4 rounded-xl bg-slate-50 p-3.5">
-                      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">Ticket activity</p>
-                      <div className="space-y-3">
-                        {t.comments.map((comment: any, index: number) => (
-                          <div key={comment.id ?? index} className="flex gap-3">
-                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-500" />
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                <span className="text-xs font-semibold text-slate-800">{comment.by}</span>
-                                <span className="text-[10px] text-slate-400">{dateLabel(comment.createdAt)}</span>
-                              </div>
-                              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm text-slate-600">{comment.body}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="mt-4 border-t border-slate-100 pt-4">
-                    {admin && (
-                      <div className="mb-3 flex flex-wrap items-center gap-2">
-                        {t.status === "OPEN" && (
-                          <button type="button" className={primaryButton} onClick={() => act(setTicketStatus({ id: t.id, status: "IN_PROGRESS" }), "Ticket moved to In progress.")}>Start working</button>
-                        )}
-                        {t.status === "IN_PROGRESS" && (
-                          <button type="button" className={primaryButton} onClick={() => act(setTicketStatus({ id: t.id, status: "DONE" }), "Ticket marked as resolved.")}>Mark as resolved</button>
-                        )}
-                        {t.status === "DONE" && (
-                          <button type="button" className={secondaryButton} onClick={() => act(setTicketStatus({ id: t.id, status: "OPEN" }), "Ticket reopened.")}>Reopen ticket</button>
-                        )}
-                        {!t.assigneeId && (
-                          <button type="button" className={secondaryButton} onClick={() => act(assignTicket({ id: t.id }), "Ticket assigned to you.")}>
-                            Assign to me (optional)
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="flex flex-col gap-2 sm:flex-row">
-                      <input value={comments[t.id] ?? ""} onChange={(e) => setComments({ ...comments, [t.id]: e.target.value })}
-                        placeholder={admin ? "Add an update for the requester..." : "Add a comment or provide more details..."} maxLength={500} className={inputStyle} />
-                      <button type="button" className={admin ? primaryButton : secondaryButton} disabled={!(comments[t.id] ?? "").trim()}
-                        onClick={async () => {
-                          const body = (comments[t.id] ?? "").trim();
-                          if (body && await act(commentTicket({ id: t.id, body }), "Comment added.")) {
-                            setComments({ ...comments, [t.id]: "" });
-                          }
-                        }}>
-                        Add update
-                      </button>
-                    </div>
-                    <p className="mt-2 text-[11px] text-slate-400">Last updated {dateLabel(t.updatedAt)}</p>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-
-          {!loading && visibleRows.length === 0 && (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-xl text-blue-600">✓</div>
-              <h3 className="text-sm font-semibold text-slate-800">{rows.length ? "No matching tickets" : "No support requests yet"}</h3>
-              <p className="mt-1 text-xs text-slate-500">{rows.length ? "Try another status filter or search term." : "Submit a request above and it will appear here."}</p>
-            </div>
-          )}
-        </div>
-      </section>
+/** Helpdesk: staff raise requests; Owner/Admin work the queue. Same rules as before, simpler screens. */
+export default function HelpdeskPage({role}:{role:string;company?:string;user?:string}){
+ const admin=role==="owner"||role==="admin";
+ const {data:rows,loading,error,reload}=useDb(listTickets,[]);
+ const [msg,setMsg]=useState("");const act=useAct(reload,setMsg);
+ const [filter,setFilter]=useState<"ALL"|"OPEN"|"IN_PROGRESS"|"DONE">("ALL");const [q,setQ]=useState("");
+ const [creating,setCreating]=useState(false);const [openId,setOpenId]=useState<string|null>(null);
+ const count=(s:string)=>rows.filter(t=>t.status===s).length;
+ const list=rows.filter(t=>(filter==="ALL"||t.status===filter)&&`${t.category} ${t.description} ${t.requesterName} ${t.assigneeName}`.toLowerCase().includes(q.trim().toLowerCase()));
+ const current=rows.find(t=>t.id===openId);
+ return <main className="space-y-5">
+  <PageHeader title="Helpdesk" subtitle={admin?"Requests from staff. Open one to reply, take it on, or mark it resolved.":"Need something from the office? Raise a request and follow it here until it is resolved."} actions={<button className="btn inline-flex items-center gap-1" onClick={()=>setCreating(true)}><Plus size={15}/>New request</button>}/>
+  <Msg m={msg}/><Status loading={loading} error={error}/>
+  <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+   <StatCard label={admin?"All requests":"My requests"} value={rows.length} onClick={()=>setFilter("ALL")} active={filter==="ALL"}/>
+   <StatCard label="Waiting" value={count("OPEN")} tone={count("OPEN")?"warn":"default"} onClick={()=>setFilter("OPEN")} active={filter==="OPEN"}/>
+   <StatCard label="Being handled" value={count("IN_PROGRESS")} onClick={()=>setFilter("IN_PROGRESS")} active={filter==="IN_PROGRESS"}/>
+   <StatCard label="Resolved" value={count("DONE")} tone="good" onClick={()=>setFilter("DONE")} active={filter==="DONE"}/>
+  </section>
+  {rows.length>0&&<label className="relative block max-w-md"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input aria-label="Search requests" value={q} onChange={e=>setQ(e.target.value)} placeholder="Search requests…" className={`${field} pl-9`}/></label>}
+  {!loading&&!list.length?<Empty title={rows.length?"Nothing in this view":"No requests yet"} hint={rows.length?"Pick another status above or clear the search.":"Click “New request” to ask the office for help."} action={!rows.length?<button className="btn" onClick={()=>setCreating(true)}>New request</button>:undefined}/>:
+  <ul className="space-y-2">{list.map(t=>{const st=STATUS[t.status]??STATUS.OPEN;const last=t.comments[t.comments.length-1];return <li key={t.id}>
+   <button type="button" onClick={()=>setOpenId(t.id)} className="card flex w-full flex-col gap-2 text-left transition hover:border-[#1F6CB4] sm:flex-row sm:items-center sm:justify-between">
+    <div className="min-w-0">
+     <div className="flex flex-wrap items-center gap-2"><span className="text-xs font-semibold uppercase tracking-wide text-slate-500">{t.category}</span>{t.priority==="HIGH"&&<Badge tone="bad">Urgent</Badge>}</div>
+     <div className="mt-1 truncate font-medium">{t.description}</div>
+     <div className="mt-1 text-xs text-slate-500">{admin?`${t.requesterName} · `:""}{fmtDateTime(t.createdAt)}{last?` · Last reply from ${last.by}`:""}{admin&&` · ${t.assigneeName?`Handled by ${t.assigneeName}`:"Not taken yet"}`}</div>
     </div>
-  );
-}
+    <div className="flex shrink-0 items-center gap-2">{t.comments.length>0&&<span className="text-xs text-slate-500">{t.comments.length} repl{t.comments.length===1?"y":"ies"}</span>}<Badge tone={st.tone}>{st.label}</Badge></div>
+   </button></li>})}</ul>}
+
+  {creating&&<NewRequest onClose={()=>setCreating(false)} save={async v=>{if(await act(createTicket(v),"Request sent. You will see replies here."))setCreating(false)}}/>}
+  {current&&<TicketDetail t={current} admin={admin} onClose={()=>setOpenId(null)} act={act}/>}
+ </main>}
+
+function NewRequest({onClose,save}:{onClose:()=>void;save:(v:{category:string;description:string;priority:string})=>Promise<void>}){
+ const [cat,setCat]=useState("");const [text,setText]=useState("");const [urgent,setUrgent]=useState(false);
+ return <Modal open wide title="New request" subtitle="Choose what it is about, then describe what you need." onClose={onClose}>
+  <ModalForm submitLabel="Send request" onCancel={onClose} onSubmit={()=>cat&&text.trim()?save({category:cat,description:text.trim(),priority:urgent?"HIGH":"NORMAL"}):Promise.resolve()}>
+   <fieldset><legend className="mb-2 text-sm font-medium">1. What is it about?<span className="text-red-600">*</span></legend>
+    <div className="grid gap-2 sm:grid-cols-2">{CATEGORIES.map(([k,d])=><button type="button" key={k} onClick={()=>setCat(k)} aria-pressed={cat===k} className={`rounded-xl border p-3 text-left text-sm transition ${cat===k?"border-[#1F6CB4] bg-[#EAF3FB] ring-2 ring-[#1F6CB4]/15 dark:bg-[#1F6CB4]/20":"border-[#D8E5F1] hover:border-[#1F6CB4] dark:border-[#1e3238]"}`}><div className="font-medium">{k}</div><div className="text-xs text-slate-500">{d}</div></button>)}</div>
+   </fieldset>
+   <Field label="2. Describe what you need" required hint="Include details like model, dates or amounts so the team can act quickly."><textarea required rows={4} maxLength={1000} value={text} onChange={e=>setText(e.target.value)} className={field}/></Field>
+   <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4" checked={urgent} onChange={e=>setUrgent(e.target.checked)}/>This is urgent</label>
+   {!cat&&<p className="text-xs text-amber-700">Pick a category to continue.</p>}
+  </ModalForm></Modal>}
+
+function TicketDetail({t,admin,onClose,act}:{t:Ticket;admin:boolean;onClose:()=>void;act:ReturnType<typeof useAct>}){
+ const [reply,setReply]=useState("");const [busy,setBusy]=useState(false);const st=STATUS[t.status]??STATUS.OPEN;
+ const send=async()=>{const body=reply.trim();if(!body||busy)return;setBusy(true);try{if(await act(commentTicket({id:t.id,body}),"Reply added."))setReply("")}finally{setBusy(false)}};
+ return <Modal open wide title={t.category} subtitle={`${admin?`From ${t.requesterName} · `:""}Raised ${fmtDateTime(t.createdAt)}`} onClose={onClose}>
+  <div className="space-y-4 text-sm">
+   <div className="flex flex-wrap items-center gap-2"><Badge tone={st.tone}>{st.label}</Badge>{t.priority==="HIGH"&&<Badge tone="bad">Urgent</Badge>}{t.assigneeName&&<Badge tone="muted">Handled by {t.assigneeName}</Badge>}</div>
+   <p className="whitespace-pre-wrap rounded-xl bg-slate-50 p-3 dark:bg-[#0f1d22]">{t.description}</p>
+   {admin&&<div className="flex flex-wrap gap-2 rounded-xl border border-[#D8E5F1] p-3 dark:border-[#1e3238]">
+    <span className="mr-auto self-center text-xs font-medium text-slate-500">Actions</span>
+    {!t.assigneeId&&<button className="btn2" onClick={()=>act(assignTicket({id:t.id}),"You are now handling this request.")}>Take this request</button>}
+    {t.status==="OPEN"&&<button className="btn" onClick={()=>act(setTicketStatus({id:t.id,status:"IN_PROGRESS"}),"Marked as being handled.")}>Start working</button>}
+    {t.status==="IN_PROGRESS"&&<button className="btn" onClick={()=>act(setTicketStatus({id:t.id,status:"DONE"}),"Marked as resolved.")}>Mark resolved</button>}
+    {t.status==="DONE"&&<button className="btn2" onClick={()=>act(setTicketStatus({id:t.id,status:"OPEN"}),"Request reopened.")}>Reopen</button>}
+   </div>}
+   <div><h3 className="mb-2 font-semibold">Conversation</h3>
+    {t.comments.length?<ol className="space-y-2">{t.comments.map(c=><li key={c.id} className="rounded-xl border border-[#D8E5F1] p-3 dark:border-[#1e3238]"><div className="text-xs text-slate-500"><b className="text-slate-700 dark:text-slate-200">{c.by}</b> · {fmtDateTime(c.createdAt)}</div><p className="mt-1 whitespace-pre-wrap">{c.body}</p></li>)}</ol>:<p className="text-slate-500">No replies yet.</p>}
+   </div>
+   <form className="flex flex-col gap-2 sm:flex-row" onSubmit={e=>{e.preventDefault();void send()}}>
+    <input aria-label="Reply" maxLength={500} value={reply} onChange={e=>setReply(e.target.value)} placeholder={admin?"Reply to the requester…":"Add more details or reply…"} className={field}/>
+    <button className="btn whitespace-nowrap" disabled={!reply.trim()||busy}>{busy?"Sending…":"Send reply"}</button>
+   </form>
+  </div>
+ </Modal>}

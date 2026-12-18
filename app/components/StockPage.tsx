@@ -7,6 +7,7 @@ import {
   Download, Eye, History, Package, Pencil, Plus, Search, X,
 } from "lucide-react";
 import { downloadSheet } from "./exportSheet";
+import { downloadPdf } from "./pdfExport";
 
 type StockItem = {
   id: string;
@@ -439,6 +440,16 @@ export default function StockPage({ role }: { role: "owner" | "admin" | "hr" | "
     downloadSheet("orbit-box-inventory", [{ name: "Inventory", rows: [headers, ...rows] }]);
   }
 
+  function exportPdf() {
+    downloadPdf("orbit-box-inventory", {
+      title: "Stock report",
+      subtitle: `${visibleItems.length} item(s)`,
+      blocks: [{ type: "table", columns: [{ label: "SKU" }, { label: "Component", width: 2 }, { label: "Category", width: 1.2 }, { label: "Box" }, { label: "Quantity", align: "right" }, { label: "Reorder at", align: "right" }, { label: "Unit" }, { label: "Status" }],
+        rows: visibleItems.map((item) => [item.sku, item.name, item.category ?? "", item.location ?? "", item.quantity, item.reorderLevel, item.unit, stockStatus(item)]) }],
+      footerNote: "Orbit · Inventory",
+    });
+  }
+
   return (
     <div className="module-content ui-stack">
       <div className="module-intro">
@@ -451,7 +462,10 @@ export default function StockPage({ role }: { role: "owner" | "admin" | "hr" | "
 
         <div className="module-actions">
           <button className="btn btn-secondary" onClick={exportCsv}>
-            <Download size={15} /> Export visible stock
+            <Download size={15} /> Excel
+          </button>
+          <button className="btn btn-secondary" onClick={exportPdf}>
+            <Download size={15} /> PDF
           </button>
 
           {canManage && (

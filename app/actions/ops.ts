@@ -19,3 +19,4 @@ export async function createWorkshop(i:Parameters<typeof s.createWorkshop>[1]){r
 export async function addParticipant(i:Parameters<typeof s.addParticipant>[1]){return guard(async()=>s.addParticipant(await getCtx(),i))}
 export async function takeFee(i:Parameters<typeof s.takeFee>[1]){return guard(async()=>s.takeFee(await getCtx(),i))}
 export async function markAttendance(i:Parameters<typeof s.markAttendance>[1]){return guard(async()=>s.markAttendance(await getCtx(),i))}
+export async function setAttendance(i:Parameters<typeof s.setAttendance>[1]){return guard(async()=>s.setAttendance(await getCtx(),i))}

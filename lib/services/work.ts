@@ -775,3 +775,26 @@ export async function carryOver(c:Ctx,i:{year:unknown;month:unknown}){
   const last=new Date(Date.UTC(y,m+1,0)).getUTCDate(),day=Math.min(t.deadline.getUTCDate(),last);
 
   await tx.planTask.create({data:{companyId:c.companyId,area:t.area,title:t.title,ownerId:t.ownerId,deadline:new Date(Date.UTC(y,m,day)),target:t.target,actual:0,unit:t.unit,carriedFromId:t.id}});n++}});return {carried:n}}
+
+// ---------------- payslip requests ----------------
+const PAYSLIP_CATEGORY="Payslip request";
+/**
+ * An employee asks HR for a payslip (a missing month, a corrected copy, or one for a bank or visa).
+ * Stored as a Helpdesk request so it can be tracked, commented on and closed; HR, admins and the owner are notified.
+ */
+export async function requestPayslip(c:Ctx,i:{period:unknown;reason?:unknown}){
+ const period=str(i.period,"Month",{max:7});if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(period))return bad("Pick the month you need the payslip for.");
+ const [y,m]=period.split("-").map(Number);const label=new Date(Date.UTC(y,m-1,1)).toLocaleDateString("en-IN",{month:"long",year:"numeric",timeZone:"UTC"});
+ if(new Date(Date.UTC(y,m-1,1))>new Date())return bad("You can only request a payslip for this month or an earlier one.");
+ const open=await prisma.helpdeskTicket.findFirst({where:{companyId:c.companyId,requesterId:c.memberId,category:PAYSLIP_CATEGORY,status:{not:"DONE"},description:{startsWith:`Payslip for ${label}`}}});
+ if(open)return bad(`You already have an open request for the ${label} payslip.`);
+ const reason=optStr(i.reason,"Reason",500);
+ const t=await prisma.helpdeskTicket.create({data:{companyId:c.companyId,requesterId:c.memberId,category:PAYSLIP_CATEGORY,description:`Payslip for ${label}${reason?` — ${reason}`:""}`}});
+ const managers=await prisma.companyMember.findMany({where:{companyId:c.companyId,status:"active",role:{in:["owner","admin","hr"]},id:{not:c.memberId}},select:{id:true}});
+ const n=await nameMap(c);
+ for(const mgr of managers)await createInboxNotification(prisma,{companyId:c.companyId,memberId:mgr.id,type:"PAYSLIP_REQUEST",title:"Payslip requested",message:`${n[c.memberId]??"An employee"} asked for the ${label} payslip.`,target:"helpdesk",entityId:t.id,dedupeKey:`payslip-request:${t.id}:${mgr.id}`});
+ return {id:t.id,label}}
+/** The signed-in person's own payslip requests. */
+export async function myPayslipRequests(c:Ctx){
+ const rows=await prisma.helpdeskTicket.findMany({where:{companyId:c.companyId,requesterId:c.memberId,category:PAYSLIP_CATEGORY},orderBy:{createdAt:"desc"},take:20});
+ return rows.map(t=>({id:t.id,description:t.description,status:t.status,createdAt:t.createdAt.toISOString(),updatedAt:t.updatedAt.toISOString()}))}

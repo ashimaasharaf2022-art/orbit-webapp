@@ -11,6 +11,7 @@ import {
 import { Status, useAct, useDb } from "./useDb";
 import { Msg, inp } from "./useLS";
 import { downloadSheet, sheetDate } from "./exportSheet";
+import { downloadPdf, pdfMoney } from "./pdfExport";
 
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
 
@@ -71,6 +72,14 @@ export default function ExpensesPage({
       ["Name", "Category", "Amount (₹)", "Approved (₹)", "Status", "Description", "Receipt", "Date"],
       [row.name, row.category, Number(row.amount), row.approvedAmount == null ? "" : Number(row.approvedAmount), row.status, row.note, row.receiptName, sheetDate(row.date ?? "")],
     ] }]);
+  };
+
+  const downloadPdfClaim = (row: E) => {
+    downloadPdf(`expense-${row.id}`, { title: "Expense claim", subtitle: row.name, blocks: [
+      { type: "kv", rows: [["Claimed by", row.name], ["Date", sheetDate(row.date ?? "")], ["Category", row.category], ["Status", row.status], ["Receipt", row.receiptName || "—"], ["Approved amount", row.approvedAmount == null ? "—" : pdfMoney(row.approvedAmount)]] },
+      { type: "heading", text: "Description" }, { type: "text", text: row.note || "—" },
+      { type: "total", label: "Amount claimed", value: pdfMoney(row.amount) },
+    ], footerNote: "Orbit · Expenses" });
   };
 
   const chooseFile = (file?: File) => {
@@ -248,7 +257,14 @@ export default function ExpensesPage({
                       onClick={() => downloadCsv(row)}
                       className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                     >
-                      ↓ Download this claim (Excel)
+                      ↓ Excel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => downloadPdfClaim(row)}
+                      className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                    >
+                      ↓ PDF
                     </button>
                     {row.status === "PENDING" && !ownClaim && (
                       <>

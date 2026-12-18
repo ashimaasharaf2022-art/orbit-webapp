@@ -444,8 +444,8 @@ export default function Orbit() {
       );
     }
     if (screen === "hr-management") return <HRManagementPage role={role} />;
-    if (screen === "payroll") return <PayrollPage mode="runs" role={role} />;
-    if (screen === "my-payslips") return <PayrollPage mode="my" role={role} />;
+    if (screen === "payroll") return <PayrollPage mode="runs" role={role} company={me.companyName} />;
+    if (screen === "my-payslips") return <PayrollPage mode="my" role={role} company={me.companyName} />;
     if (screen === "my-leave" || screen === "leave") {
       return (
         <LeavePage
